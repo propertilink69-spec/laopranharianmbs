@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1B3A5C">
+<title>Laporan Lapangan Propertylink</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{margin:0}#loading{font-family:system-ui;color:#7C8A96;padding:40px;text-align:center}</style>
+<script>
+window.__lapStore = {
+  KEY: "laporan-propertylink-autosave-v1",
+  save: function (d) { try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) {} },
+  load: function () { try { var s = localStorage.getItem(this.KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
+  clear: function () { try { localStorage.removeItem(this.KEY); } catch (e) {} },
+};
+try { var __t = "__lap_t"; localStorage.setItem(__t, "1"); localStorage.removeItem(__t); }
+catch (e) { window.__lapStore = null; }
+</script>
+</head>
+<body>
+<div id="root"><div id="loading">Memuat aplikasi laporan… (perlu internet saat pertama dibuka)</div></div>
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useEffect } = React;
+
+/* ============ util ============ */
+const rp = (n) => "Rp " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.round(n || 0));
+const fmt = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n || 0);
+const hariIni = () => new Date().toISOString().slice(0, 10);
+const tglID = (t) => {
+  if (!t) return "-";
+  const d = new Date(t + "T00:00:00");
+  return d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+};
+const seninMinggu = (t) => {
+  if (!t) return "";
+  const d = new Date(t + "T00:00:00");
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+const nv = (v) => (v ? v : "");
+let uid = 100;
+const newId = () => ++uid;
+const SATUAN = ["sak", "m3", "m2", "m'", "btg", "bh", "dus", "lbr", "kg", "ltr", "unit", "ls"];
+
+/* ===== gaya & komponen kecil (level modul agar fokus ketikan tidak hilang) ===== */
+const NAVY = "#1B3A5C", GOLD = "#C99A44", CREAM = "#F7F4ED";
+const inpB = "w-full rounded-xl border px-4 py-3 text-[16px] outline-none focus:ring-2 focus:ring-[#C99A44] bg-white";
+const bdr = { borderColor: "#D8E2EA" };
+const Kartu = ({ children, className = "" }) => (
+  <div className={"bg-white rounded-2xl shadow-sm p-4 " + className}>{children}</div>
+);
+const Label = ({ t }) => (
+  <div className="text-[11px] uppercase tracking-widest font-bold mb-1" style={{ color: "#7C8A96" }}>{t}</div>
+);
+const TabBtn = ({ id, ikon, label, tab, setTab }) => (
+  <button onClick={() => setTab(id)} className="flex-1 flex flex-col items-center gap-0.5 py-2"
+    style={{ color: tab === id ? GOLD : "#8FA3B5" }}>
+    <span className="text-xl leading-none">{ikon}</span>
+    <span className="text-[10px] font-bold tracking-wide">{label}</span>
+  </button>
+);
+
+const proyekKosong = () => ({
+  id: newId(),
+  proyek: { nama: "", mandor: "", lokasi: "Palangka Raya", waTujuan: "" },
+  belanja: [], progres: [], upah: [],
+});
+
+function LaporanHarian() {
+  const [tab, setTab] = useState("beranda");
+  const [projs, setProjs] = useState(() => [proyekKosong()]);
+  const [aktifId, setAktifId] = useState(() => 0);
+  const [tglAktif, setTglAktif] = useState(hariIni());
+  const [formUrl, setFormUrl] = useState("");
+
+  const aktif = projs.find((p) => p.id === aktifId) || projs[0];
+  const updAktif = (fn) => setProjs((arr) => arr.map((p) => (p.id === aktif.id ? fn(p) : p)));
+  const proyek = aktif.proyek, belanja = aktif.belanja, progres = aktif.progres, upah = aktif.upah;
+  const setProyek = (v) => updAktif((p) => ({ ...p, proyek: typeof v === "function" ? v(p.proyek) : v }));
+  const setBelanja = (v) => updAktif((p) => ({ ...p, belanja: typeof v === "function" ? v(p.belanja) : v }));
+  const setProgres = (v) => updAktif((p) => ({ ...p, progres: typeof v === "function" ? v(p.progres) : v }));
+  const setUpah = (v) => updAktif((p) => ({ ...p, upah: typeof v === "function" ? v(p.upah) : v }));
+
+  const tambahProyek = () => {
+    const b = proyekKosong();
+    setProjs((arr) => [...arr, b]);
+    setAktifId(b.id);
+    setTab("beranda");
+  };
+  const hapusProyek = () => {
+    if (projs.length <= 1) return;
+    if (!window.confirm(`Hapus proyek "${proyek.nama || "(tanpa nama)"}" beserta seluruh catatannya?`)) return;
+    setProjs((arr) => {
+      const sisa = arr.filter((p) => p.id !== aktif.id);
+      setAktifId(sisa[0].id);
+      return sisa;
+    });
+  };
+
+  /* ===== simpan otomatis (aktif di file HTML mandiri) ===== */
+  const store = typeof window !== "undefined" ? window.__lapStore : null;
+  const [muat, setMuat] = useState(false);
+  useEffect(() => {
+    if (store && !muat) {
+      const d = store.load();
+      if (d && d.app === "Laporan Propertylink") {
+        let list = Array.isArray(d.projs) ? d.projs : null;
+        if (!list && (d.belanja || d.progres || d.upah)) {
+          // migrasi dari format satu-proyek lama
+          list = [{ id: newId(), proyek: d.proyek || {}, belanja: d.belanja || [], progres: d.progres || [], upah: d.upah || [] }];
+        }
+        if (list && list.length) {
+          const semua = list.flatMap((p) => [p.id || 0, ...(p.belanja || []).map((x) => x.id || 0), ...(p.progres || []).map((x) => x.id || 0), ...(p.upah || []).map((x) => x.id || 0)]);
+          const maxId = Math.max(100, ...semua);
+          while (newId() < maxId) {}
+          setProjs(list);
+          setAktifId(d.aktifId && list.some((p) => p.id === d.aktifId) ? d.aktifId : list[0].id);
+          if (d.formUrl) setFormUrl(d.formUrl);
+        }
+      }
+      setMuat(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!store || !muat) return;
+    const t = setTimeout(() => store.save({ versi: 2, app: "Laporan Propertylink", projs, aktifId: aktif.id, formUrl }), 700);
+    return () => clearTimeout(t);
+  }, [projs, aktifId, formUrl, muat]);
+
+  /* ===== simpan/buka file ===== */
+  const simpanFile = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ versi: 2, app: "Laporan Propertylink", projs, aktifId: aktif.id }, null, 1)], { type: "application/json" }));
+    a.download = `Laporan Propertylink - semua proyek.lap.json`;
+    a.click();
+  };
+  const bukaFile = (f) => {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const d = JSON.parse(rd.result);
+        if (d.app !== "Laporan Propertylink") throw 0;
+        if (Array.isArray(d.projs) && d.projs.length) { setProjs(d.projs); setAktifId(d.projs[0].id); }
+        else { setProjs([{ id: newId(), proyek: d.proyek || {}, belanja: d.belanja || [], progres: d.progres || [], upah: d.upah || [] }]); }
+      } catch { alert("File tidak dikenali. Pilih file .lap.json hasil tombol Simpan."); }
+    };
+    rd.readAsText(f);
+  };
+
+  /* ===== belanja ===== */
+  const [fB, setFB] = useState({ nama: "", qty: 1, sat: "sak", harga: 0, toko: "" });
+  const tambahBelanja = () => {
+    if (!fB.nama.trim()) return;
+    setBelanja((a) => [...a, { id: newId(), tgl: tglAktif, ...fB, nama: fB.nama.trim() }]);
+    setFB({ nama: "", qty: 1, sat: fB.sat, harga: 0, toko: fB.toko });
+  };
+  const belanjaTgl = useMemo(() => belanja.filter((b) => b.tgl === tglAktif), [belanja, tglAktif]);
+  const totalBelanjaTgl = belanjaTgl.reduce((s, b) => s + (b.qty || 0) * (b.harga || 0), 0);
+  const totalBelanja = belanja.reduce((s, b) => s + (b.qty || 0) * (b.harga || 0), 0);
+  const tglBelanjaList = useMemo(() => [...new Set(belanja.map((b) => b.tgl))].sort().reverse(), [belanja]);
+
+  /* ===== progres ===== */
+  const pAktif = progres.find((p) => p.tgl === tglAktif);
+  const setP = (k, v) => {
+    setProgres((arr) => {
+      const ada = arr.find((p) => p.tgl === tglAktif);
+      if (ada) return arr.map((p) => (p.tgl === tglAktif ? { ...p, [k]: v } : p));
+      return [...arr, { id: newId(), tgl: tglAktif, persen: 0, pekerjaan: "", tukang: 0, cuaca: "Cerah", kendala: "", [k]: v }];
+    });
+  };
+  const progresUrut = useMemo(() => [...progres].sort((a, b) => b.tgl.localeCompare(a.tgl)), [progres]);
+  const persenTerakhir = progresUrut.length ? [...progres].sort((a, b) => a.tgl.localeCompare(b.tgl)).slice(-1)[0].persen : 0;
+
+  /* ===== upah ===== */
+  const [fU, setFU] = useState({ nama: "", jumlah: 0, ket: "" });
+  const namaTukang = useMemo(() => [...new Set(upah.map((u) => u.nama).filter(Boolean))], [upah]);
+  const tambahUpah = () => {
+    if (!fU.nama.trim() || !fU.jumlah) return;
+    setUpah((a) => [...a, { id: newId(), tgl: tglAktif, ...fU, nama: fU.nama.trim() }]);
+    setFU({ nama: "", jumlah: 0, ket: "" });
+  };
+  const totalUpah = upah.reduce((s, u) => s + (u.jumlah || 0), 0);
+  const mingguList = useMemo(() => {
+    const m = {};
+    for (const u of upah) {
+      const k = seninMinggu(u.tgl);
+      (m[k] ||= []).push(u);
+    }
+    return Object.entries(m).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [upah]);
+
+  /* ===== rekap semua proyek (dashboard) ===== */
+  const rekapSemua = useMemo(() => projs.map((p) => {
+    const tb = p.belanja.reduce((s, b) => s + (b.qty || 0) * (b.harga || 0), 0);
+    const tu = p.upah.reduce((s, u) => s + (u.jumlah || 0), 0);
+    const urut = [...p.progres].sort((a, b) => a.tgl.localeCompare(b.tgl));
+    const prg = urut.length ? urut[urut.length - 1].persen || 0 : 0;
+    const hari = new Set(p.progres.map((x) => x.tgl)).size;
+    return { id: p.id, nama: p.proyek.nama, mandor: p.proyek.mandor, tb, tu, prg, hari };
+  }), [projs]);
+  const gTotB = rekapSemua.reduce((s, r) => s + r.tb, 0);
+  const gTotU = rekapSemua.reduce((s, r) => s + r.tu, 0);
+
+  const rekapSemuaTeks = () => {
+    let t = `*REKAP SEMUA PROYEK*\n_PT Propertilink Mitra Bersama_\n${tglID(hariIni())}\n\n`;
+    rekapSemua.forEach((r, i) => {
+      t += `${i + 1}. *${r.nama || "(tanpa nama)"}*${r.mandor ? " \u2014 " + r.mandor : ""}\n`;
+      t += `   Progres ${r.prg}% | Belanja ${rp(r.tb)} | Upah ${rp(r.tu)}\n`;
+    });
+    t += `\n*TOTAL SEMUA:* Belanja ${rp(gTotB)} | Upah ${rp(gTotU)}`;
+    return t;
+  };
+
+  /* ===== kirim WhatsApp ===== */
+  const kirimWA = (teks) => {
+    let no = String(proyek.waTujuan || "").replace(/[^0-9]/g, "");
+    if (no.startsWith("0")) no = "62" + no.slice(1);
+    const url = "https://wa.me/" + no + "?text=" + encodeURIComponent(teks);
+    window.open(url, "_blank");
+  };
+  const laporanHarianTeks = () => {
+    const p = progres.find((x) => x.tgl === tglAktif) || {};
+    let t = `*LAPORAN HARIAN PROYEK*\n_PT Propertilink Mitra Bersama_\n\n`;
+    t += `Proyek: ${proyek.nama || "-"}\nTanggal: ${tglID(tglAktif)}\nMandor: ${proyek.mandor || "-"}\n\n`;
+    t += `*PROGRES: ${p.persen || 0}%*\n`;
+    if (p.pekerjaan) t += `Pekerjaan hari ini:\n${p.pekerjaan}\n`;
+    t += `Tukang hadir: ${p.tukang || 0} orang | Cuaca: ${p.cuaca || "-"}\n`;
+    if (p.kendala) t += `Kendala: ${p.kendala}\n`;
+    t += `\n*BELANJA HARI INI*\n`;
+    if (belanjaTgl.length === 0) t += `(tidak ada belanja)\n`;
+    belanjaTgl.forEach((b, i) => { t += `${i + 1}. ${b.nama} ${fmt(b.qty)} ${b.sat} × ${rp(b.harga)} = ${rp(b.qty * b.harga)}${b.toko ? " (" + b.toko + ")" : ""}\n`; });
+    t += `Total belanja: *${rp(totalBelanjaTgl)}*\n`;
+    const upahTgl = upah.filter((u) => u.tgl === tglAktif);
+    if (upahTgl.length) {
+      t += `\n*KASBON/UPAH HARI INI*\n`;
+      upahTgl.forEach((u, i) => { t += `${i + 1}. ${u.nama}: ${rp(u.jumlah)}${u.ket ? " (" + u.ket + ")" : ""}\n`; });
+    }
+    return t;
+  };
+  /* Kirim ke Spreadsheet kantor via Google Form pre-filled:
+     link berisi kata kunci PROYEK/TANGGAL/PROGRES/PEKERJAAN/TUKANG/CUACA/KENDALA/BELANJA/RINCIAN/KASBON
+     yang diganti otomatis dengan data tanggal aktif. */
+  const kirimKeForm = () => {
+    if (!formUrl) return;
+    const p = progres.find((x) => x.tgl === tglAktif) || {};
+    const rincian = belanjaTgl.map((b, i) => `${i + 1}. ${b.nama} ${fmt(b.qty)} ${b.sat} x ${rp(b.harga)} = ${rp(b.qty * b.harga)}${b.toko ? " (" + b.toko + ")" : ""}`).join("\n") || "-";
+    const upahTgl = upah.filter((u) => u.tgl === tglAktif);
+    const kasbonTeks = upahTgl.map((u, i) => `${i + 1}. ${u.nama}: ${rp(u.jumlah)}${u.ket ? " (" + u.ket + ")" : ""}`).join("\n") || "-";
+    const isi = {
+      PROYEK: proyek.nama || "-", TANGGAL: tglAktif, PROGRES: String(p.persen || 0),
+      PEKERJAAN: p.pekerjaan || "-", TUKANG: String(p.tukang || 0), CUACA: p.cuaca || "-",
+      KENDALA: p.kendala || "-", BELANJA: String(totalBelanjaTgl), RINCIAN: rincian, KASBON: kasbonTeks,
+    };
+    let url = formUrl.trim();
+    for (const [k, v] of Object.entries(isi)) url = url.split(k).join(encodeURIComponent(v));
+    window.open(url, "_blank");
+  };
+
+  const laporanMingguTeks = (senin, rows) => {
+    const perNama = {};
+    rows.forEach((u) => { perNama[u.nama] = (perNama[u.nama] || 0) + (u.jumlah || 0); });
+    let t = `*REKAP UPAH MINGGUAN*\n_PT Propertilink Mitra Bersama_\n\nProyek: ${proyek.nama || "-"}\nMinggu mulai Senin ${senin}\n\n`;
+    Object.entries(perNama).sort((a, b) => b[1] - a[1]).forEach(([nm, jm], i) => { t += `${i + 1}. ${nm}: *${rp(jm)}*\n`; });
+    t += `\nTotal minggu ini: *${rp(rows.reduce((s, u) => s + (u.jumlah || 0), 0))}*`;
+    return t;
+  };
+
+  return (
+    <div className="min-h-screen pb-24" style={{ background: CREAM, fontFamily: "'Archivo', system-ui, sans-serif", color: "#20262E" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=JetBrains+Mono:wght@400;700&display=swap');
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+        input, select, textarea { font-size: 16px; }
+        input[type=range] { accent-color: ${GOLD}; height: 34px; }
+      `}</style>
+
+      {/* ===== kop ===== */}
+      <header className="px-4 pt-4 pb-3" style={{ background: NAVY, borderBottom: `3px solid ${GOLD}` }}>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-lg font-extrabold"><span className="text-white">Property</span><span style={{ color: GOLD }}>link</span>
+              <span className="text-white/60 text-sm font-semibold ml-2">Laporan Lapangan</span></div>
+            <div className="text-[10px] tracking-widest uppercase text-white/50">PT Propertilink Mitra Bersama</div>
+          </div>
+          <div className="flex gap-1.5">
+            <button onClick={simpanFile} className="text-[11px] font-bold px-2.5 py-1.5 rounded-full" style={{ background: "#2E7D4F", color: "#fff" }}>Simpan</button>
+            <label className="text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-white/30 text-white">Buka
+              <input type="file" accept=".json" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (f) bukaFile(f); e.target.value = ""; }} />
+            </label>
+          </div>
+        </div>
+        <div className="flex items-center justify-between mt-1">
+          <div className="text-[11px] font-semibold truncate" style={{ color: "#C8D6E2" }}>
+            📍 {proyek.nama || "(proyek belum diberi nama)"}
+          </div>
+          {store && <div className="text-[10px] shrink-0 ml-2" style={{ color: "#9FDCB4" }}>✓ tersimpan otomatis</div>}
+        </div>
+      </header>
+
+      {/* ===== pemilih tanggal (global) ===== */}
+      {tab !== "beranda" && (
+        <div className="px-4 pt-3">
+          <Kartu className="flex items-center gap-3 !py-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "#7C8A96" }}>Tanggal</span>
+            <input type="date" value={tglAktif} onChange={(e) => setTglAktif(e.target.value)}
+              className="flex-1 bg-transparent font-bold text-[15px] outline-none" />
+            {tglAktif !== hariIni() && (
+              <button onClick={() => setTglAktif(hariIni())} className="text-[11px] font-bold px-2 py-1 rounded-full" style={{ background: CREAM, color: NAVY }}>Hari ini</button>
+            )}
+          </Kartu>
+        </div>
+      )}
+
+      <main className="px-4 py-3 space-y-3 max-w-lg mx-auto">
+        {/* ================= BERANDA ================= */}
+        {tab === "beranda" && (<>
+          <Kartu>
+            <Label t="Pilih Proyek / Lokasi" />
+            <div className="flex gap-2">
+              <select className={inpB + " flex-1"} style={bdr} value={aktif.id}
+                onChange={(e) => setAktifId(+e.target.value)}>
+                {projs.map((p, i) => (
+                  <option key={p.id} value={p.id}>{p.proyek.nama || `Proyek ${i + 1} (tanpa nama)`}</option>
+                ))}
+              </select>
+              <button onClick={tambahProyek} className="px-4 rounded-xl font-bold text-white text-xl" style={{ background: "#1B3A5C" }}>＋</button>
+              <button onClick={hapusProyek} disabled={projs.length <= 1}
+                className="px-3 rounded-xl font-bold disabled:opacity-30" style={{ color: "#c0392b", border: "1px solid #E8C9C4" }}>✕</button>
+            </div>
+            <p className="text-[11px] mt-2" style={{ color: "#9FACB8" }}>
+              Semua proyek tersimpan bersama di HP ini — ganti lokasi cukup pilih dari daftar, tanpa simpan-buka file.
+            </p>
+          </Kartu>
+          <Kartu>
+            <Label t="Nama Proyek" />
+            <input className={inpB} style={bdr} placeholder="mis. Rumah Bpk. Ahmad — Jl. Rajawali" value={proyek.nama}
+              onChange={(e) => setProyek({ ...proyek, nama: e.target.value })} />
+            <div className="grid grid-cols-2 gap-3 mt-3">
+              <div><Label t="Mandor" />
+                <input className={inpB} style={bdr} placeholder="Nama mandor" value={proyek.mandor}
+                  onChange={(e) => setProyek({ ...proyek, mandor: e.target.value })} /></div>
+              <div><Label t="Lokasi" />
+                <input className={inpB} style={bdr} value={proyek.lokasi}
+                  onChange={(e) => setProyek({ ...proyek, lokasi: e.target.value })} /></div>
+            </div>
+            <div className="mt-3">
+              <Label t="Link Google Form Laporan (pre-filled) — opsional" />
+              <input className={inpB + " text-[13px]"} style={bdr} placeholder="Tempel link pre-filled dari Google Form kantor…"
+                value={formUrl} onChange={(e) => setFormUrl(e.target.value)} />
+              <p className="text-[11px] mt-1" style={{ color: "#9FACB8" }}>
+                Bila diisi, muncul tombol kirim ke spreadsheet kantor. Cara membuat link-nya ada di panduan.
+              </p>
+            </div>
+            <div className="mt-3">
+              <Label t="Nomor WA Tujuan Laporan (kantor/pemilik)" />
+              <input type="tel" className={inpB + " font-mono"} style={bdr} placeholder="mis. 0812-3459-700"
+                value={proyek.waTujuan || ""} onChange={(e) => setProyek({ ...proyek, waTujuan: e.target.value })} />
+              <p className="text-[11px] mt-1" style={{ color: "#9FACB8" }}>
+                Bila diisi, semua tombol kirim langsung membuka chat ke nomor ini. Bila kosong, pengirim memilih kontak sendiri.
+              </p>
+            </div>
+          </Kartu>
+
+          <div className="grid grid-cols-3 gap-2">
+            {[["Progres", persenTerakhir + "%", NAVY], ["Belanja", rp(totalBelanja), "#8A6A1F"], ["Upah", rp(totalUpah), "#2E7D4F"]].map(([l, v, c]) => (
+              <Kartu key={l} className="!p-3 text-center">
+                <div className="text-[10px] uppercase tracking-widest font-bold" style={{ color: "#7C8A96" }}>{l}</div>
+                <div className="font-mono font-bold text-[13px] mt-1 break-words" style={{ color: c }}>{v}</div>
+              </Kartu>
+            ))}
+          </div>
+
+          <Kartu>
+            <div className="flex justify-between items-center mb-2">
+              <Label t="Progres Keseluruhan" />
+              <span className="font-mono font-bold" style={{ color: NAVY }}>{persenTerakhir}%</span>
+            </div>
+            <div className="h-3 rounded-full" style={{ background: "#EDE9DB" }}>
+              <div className="h-3 rounded-full transition-all" style={{ width: persenTerakhir + "%", background: `linear-gradient(90deg, ${NAVY}, ${GOLD})` }} />
+            </div>
+          </Kartu>
+
+          {formUrl && (
+            <button onClick={kirimKeForm}
+              className="w-full py-4 rounded-2xl font-bold text-white text-[15px] shadow-sm active:scale-[.99]"
+              style={{ background: "#1B3A5C" }}>
+              📋 Kirim ke Spreadsheet Kantor (tanggal aktif)
+            </button>
+          )}
+          <button onClick={() => kirimWA(laporanHarianTeks())}
+            className="w-full py-4 rounded-2xl font-bold text-white text-[15px] shadow-sm active:scale-[.99]"
+            style={{ background: "#25D366" }}>
+            📲 Kirim Laporan Hari Ini via WhatsApp
+          </button>
+          <p className="text-[11px] text-center leading-snug" style={{ color: "#9FACB8" }}>
+            Laporan berisi progres, pekerjaan, belanja, dan kasbon pada tanggal aktif — siap kirim ke pemilik/kantor.
+          </p>
+        </>)}
+
+        {/* ================= BELANJA ================= */}
+        {tab === "belanja" && (<>
+          <Kartu>
+            <Label t="Catat Belanja Baru" />
+            <input className={inpB} style={bdr} placeholder="Nama material — mis. Semen PC" value={fB.nama}
+              onChange={(e) => setFB({ ...fB, nama: e.target.value })} />
+            <div className="grid grid-cols-3 gap-2 mt-2">
+              <input type="number" min="0" step="0.5" className={inpB + " font-mono text-right"} style={bdr} placeholder="Qty"
+                value={nv(fB.qty)} onChange={(e) => setFB({ ...fB, qty: +e.target.value })} />
+              <select className={inpB} style={bdr} value={fB.sat} onChange={(e) => setFB({ ...fB, sat: e.target.value })}>
+                {SATUAN.map((s) => <option key={s}>{s}</option>)}
+              </select>
+              <input type="number" min="0" step="500" className={inpB + " font-mono text-right"} style={bdr} placeholder="Harga"
+                value={nv(fB.harga)} onChange={(e) => setFB({ ...fB, harga: +e.target.value })} />
+            </div>
+            <input className={inpB + " mt-2"} style={bdr} placeholder="Toko (opsional)" value={fB.toko}
+              onChange={(e) => setFB({ ...fB, toko: e.target.value })} />
+            <button onClick={tambahBelanja} disabled={!fB.nama.trim()}
+              className="w-full mt-3 py-3.5 rounded-xl font-bold text-white disabled:opacity-40" style={{ background: NAVY }}>
+              + Tambah ({rp((fB.qty || 0) * (fB.harga || 0))})
+            </button>
+          </Kartu>
+
+          <Kartu>
+            <div className="flex justify-between items-baseline mb-2">
+              <Label t={"Belanja " + tglID(tglAktif)} />
+              <span className="font-mono font-bold" style={{ color: NAVY }}>{rp(totalBelanjaTgl)}</span>
+            </div>
+            {belanjaTgl.length === 0 && <div className="text-sm py-3 text-center" style={{ color: "#9FACB8" }}>Belum ada belanja tanggal ini.</div>}
+            {belanjaTgl.map((b) => (
+              <div key={b.id} className="flex items-center gap-2 py-2 border-t" style={{ borderColor: "#F1EDE0" }}>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[14px] truncate">{b.nama}</div>
+                  <div className="text-[12px]" style={{ color: "#7C8A96" }}>{fmt(b.qty)} {b.sat} × {rp(b.harga)}{b.toko ? " · " + b.toko : ""}</div>
+                </div>
+                <div className="font-mono font-bold text-[13px]">{rp(b.qty * b.harga)}</div>
+                <button onClick={() => setBelanja((a) => a.filter((x) => x.id !== b.id))} className="px-2 py-1 text-[#c0392b]">✕</button>
+              </div>
+            ))}
+          </Kartu>
+
+          {tglBelanjaList.filter((t) => t !== tglAktif).length > 0 && (
+            <Kartu>
+              <Label t="Riwayat Belanja" />
+              {tglBelanjaList.filter((t) => t !== tglAktif).map((t) => {
+                const rows = belanja.filter((b) => b.tgl === t);
+                return (
+                  <button key={t} onClick={() => setTglAktif(t)} className="w-full flex justify-between py-2 border-t text-left" style={{ borderColor: "#F1EDE0" }}>
+                    <span className="text-[13px]">{tglID(t)} <span style={{ color: "#9FACB8" }}>({rows.length} item)</span></span>
+                    <span className="font-mono font-bold text-[13px]">{rp(rows.reduce((s, b) => s + b.qty * b.harga, 0))}</span>
+                  </button>
+                );
+              })}
+              <div className="flex justify-between pt-2 mt-1 border-t font-bold" style={{ borderColor: "#D8E2EA" }}>
+                <span className="text-[13px]">Total seluruh belanja</span>
+                <span className="font-mono text-[13px]" style={{ color: NAVY }}>{rp(totalBelanja)}</span>
+              </div>
+            </Kartu>
+          )}
+        </>)}
+
+        {/* ================= PROGRES ================= */}
+        {tab === "progres" && (<>
+          <Kartu>
+            <div className="flex justify-between items-center">
+              <Label t={"Progres " + tglID(tglAktif)} />
+              <span className="font-mono font-bold text-2xl" style={{ color: NAVY }}>{(pAktif && pAktif.persen) || 0}%</span>
+            </div>
+            <input type="range" min="0" max="100" step="1" className="w-full"
+              value={(pAktif && pAktif.persen) || 0} onChange={(e) => setP("persen", +e.target.value)} />
+            <Label t="Pekerjaan yang dikerjakan hari ini" />
+            <textarea rows={3} className={inpB} style={bdr} placeholder="mis. Pasang hebel dinding belakang, cor kolom praktis 4 titik…"
+              value={(pAktif && pAktif.pekerjaan) || ""} onChange={(e) => setP("pekerjaan", e.target.value)} />
+            <div className="grid grid-cols-2 gap-3 mt-3">
+              <div><Label t="Tukang hadir (orang)" />
+                <input type="number" min="0" className={inpB + " font-mono text-right"} style={bdr}
+                  value={nv(pAktif && pAktif.tukang)} onChange={(e) => setP("tukang", +e.target.value)} /></div>
+              <div><Label t="Cuaca" />
+                <select className={inpB} style={bdr} value={(pAktif && pAktif.cuaca) || "Cerah"} onChange={(e) => setP("cuaca", e.target.value)}>
+                  {["Cerah", "Berawan", "Hujan ringan", "Hujan deras"].map((c) => <option key={c}>{c}</option>)}
+                </select></div>
+            </div>
+            <Label t="Kendala (bila ada)" />
+            <input className={inpB} style={bdr} placeholder="mis. material telat datang, hujan siang"
+              value={(pAktif && pAktif.kendala) || ""} onChange={(e) => setP("kendala", e.target.value)} />
+            <button onClick={() => kirimWA(laporanHarianTeks())}
+              className="w-full mt-3 py-3.5 rounded-xl font-bold text-white" style={{ background: "#25D366" }}>
+              📲 Kirim Laporan Tanggal Ini
+            </button>
+          </Kartu>
+
+          <Kartu>
+            <Label t="Riwayat Progres" />
+            {progresUrut.length === 0 && <div className="text-sm py-3 text-center" style={{ color: "#9FACB8" }}>Belum ada catatan progres.</div>}
+            {progresUrut.map((pr) => (
+              <button key={pr.id} onClick={() => setTglAktif(pr.tgl)} className="w-full text-left py-2 border-t" style={{ borderColor: "#F1EDE0" }}>
+                <div className="flex justify-between items-center">
+                  <span className="text-[13px] font-semibold">{tglID(pr.tgl)}</span>
+                  <span className="font-mono font-bold" style={{ color: NAVY }}>{pr.persen}%</span>
+                </div>
+                <div className="h-1.5 rounded-full mt-1" style={{ background: "#EDE9DB" }}>
+                  <div className="h-1.5 rounded-full" style={{ width: pr.persen + "%", background: GOLD }} />
+                </div>
+                {pr.pekerjaan && <div className="text-[12px] mt-1 line-clamp-2" style={{ color: "#7C8A96" }}>{pr.pekerjaan}</div>}
+              </button>
+            ))}
+          </Kartu>
+        </>)}
+
+        {/* ================= UPAH ================= */}
+        {tab === "rekap" && (<>
+          <Kartu className="!p-3" >
+            <div className="flex justify-between items-center">
+              <Label t="Semua Proyek / Lokasi" />
+              <span className="text-[11px] font-bold" style={{ color: "#7C8A96" }}>{projs.length} proyek</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              <div className="rounded-xl p-3" style={{ background: "#FFF8EC" }}>
+                <div className="text-[10px] uppercase tracking-widest font-bold" style={{ color: "#8A6A1F" }}>Total Belanja</div>
+                <div className="font-mono font-bold text-[14px]" style={{ color: "#C99A44" }}>{rp(gTotB)}</div>
+              </div>
+              <div className="rounded-xl p-3" style={{ background: "#EAF3EC" }}>
+                <div className="text-[10px] uppercase tracking-widest font-bold" style={{ color: "#2E7D4F" }}>Total Upah</div>
+                <div className="font-mono font-bold text-[14px]" style={{ color: "#2E7D4F" }}>{rp(gTotU)}</div>
+              </div>
+            </div>
+          </Kartu>
+          {rekapSemua.map((r, i) => (
+            <button key={r.id} onClick={() => { setAktifId(r.id); setTab("beranda"); }} className="w-full text-left">
+              <Kartu>
+                <div className="flex justify-between items-center">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[15px] truncate">{r.nama || `Proyek ${i + 1} (tanpa nama)`}</div>
+                    <div className="text-[12px]" style={{ color: "#7C8A96" }}>
+                      {r.mandor ? "Mandor: " + r.mandor + " · " : ""}{r.hari} hari tercatat
+                    </div>
+                  </div>
+                  <span className="font-mono font-bold text-xl shrink-0 ml-2" style={{ color: "#1B3A5C" }}>{r.prg}%</span>
+                </div>
+                <div className="h-2 rounded-full mt-2" style={{ background: "#EDE9DB" }}>
+                  <div className="h-2 rounded-full" style={{ width: r.prg + "%", background: "linear-gradient(90deg,#1B3A5C,#C99A44)" }} />
+                </div>
+                <div className="flex justify-between mt-2 text-[12px]">
+                  <span style={{ color: "#8A6A1F" }}>Belanja: <b className="font-mono">{rp(r.tb)}</b></span>
+                  <span style={{ color: "#2E7D4F" }}>Upah: <b className="font-mono">{rp(r.tu)}</b></span>
+                </div>
+              </Kartu>
+            </button>
+          ))}
+          <button onClick={() => kirimWA(rekapSemuaTeks())}
+            className="w-full py-4 rounded-2xl font-bold text-white text-[15px]" style={{ background: "#25D366" }}>
+            📲 Kirim Rekap Semua Proyek via WA
+          </button>
+          <p className="text-[11px] text-center" style={{ color: "#9FACB8" }}>Ketuk kartu proyek untuk berpindah ke proyek tersebut.</p>
+        </>)}
+
+        {tab === "upah" && (<>
+          <Kartu>
+            <Label t="Catat Kasbon / Pembayaran Upah" />
+            <input className={inpB} style={bdr} list="nama-tukang" placeholder="Nama tukang/mandor" value={fU.nama}
+              onChange={(e) => setFU({ ...fU, nama: e.target.value })} />
+            <datalist id="nama-tukang">{namaTukang.map((n) => <option key={n} value={n} />)}</datalist>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <input type="number" min="0" step="50000" className={inpB + " font-mono text-right"} style={bdr} placeholder="Jumlah (Rp)"
+                value={nv(fU.jumlah)} onChange={(e) => setFU({ ...fU, jumlah: +e.target.value })} />
+              <input className={inpB} style={bdr} placeholder="Ket. (minggu ke-)" value={fU.ket}
+                onChange={(e) => setFU({ ...fU, ket: e.target.value })} />
+            </div>
+            <button onClick={tambahUpah} disabled={!fU.nama.trim() || !fU.jumlah}
+              className="w-full mt-3 py-3.5 rounded-xl font-bold text-white disabled:opacity-40" style={{ background: NAVY }}>
+              + Catat ({rp(fU.jumlah || 0)})
+            </button>
+          </Kartu>
+
+          {mingguList.length === 0 && <Kartu><div className="text-sm py-2 text-center" style={{ color: "#9FACB8" }}>Belum ada catatan upah.</div></Kartu>}
+          {mingguList.map(([senin, rows]) => {
+            const tot = rows.reduce((s, u) => s + (u.jumlah || 0), 0);
+            return (
+              <Kartu key={senin}>
+                <div className="flex justify-between items-center mb-1">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-widest font-bold" style={{ color: "#7C8A96" }}>Minggu mulai Senin</div>
+                    <div className="font-bold text-[14px]">{tglID(senin)}</div>
+                  </div>
+                  <span className="font-mono font-bold" style={{ color: NAVY }}>{rp(tot)}</span>
+                </div>
+                {rows.sort((a, b) => a.tgl.localeCompare(b.tgl)).map((u) => (
+                  <div key={u.id} className="flex items-center gap-2 py-1.5 border-t" style={{ borderColor: "#F1EDE0" }}>
+                    <div className="flex-1 min-w-0">
+                      <span className="font-semibold text-[13px]">{u.nama}</span>
+                      <span className="text-[11px] ml-2" style={{ color: "#9FACB8" }}>{u.tgl.slice(8)}/{u.tgl.slice(5, 7)}{u.ket ? " · " + u.ket : ""}</span>
+                    </div>
+                    <span className="font-mono text-[13px] font-bold">{rp(u.jumlah)}</span>
+                    <button onClick={() => setUpah((a) => a.filter((x) => x.id !== u.id))} className="px-1.5 text-[#c0392b]">✕</button>
+                  </div>
+                ))}
+                <button onClick={() => kirimWA(laporanMingguTeks(senin, rows))}
+                  className="w-full mt-2 py-2.5 rounded-xl font-bold text-white text-[13px]" style={{ background: "#25D366" }}>
+                  📲 Kirim Rekap Minggu Ini
+                </button>
+              </Kartu>
+            );
+          })}
+        </>)}
+      </main>
+
+      {/* ===== navigasi bawah ===== */}
+      <nav className="fixed bottom-0 inset-x-0 z-50 flex" style={{ background: "#142C46", borderTop: `2px solid ${GOLD}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <TabBtn tab={tab} setTab={setTab} id="beranda" ikon="🏠" label="Beranda" />
+        <TabBtn tab={tab} setTab={setTab} id="belanja" ikon="🛒" label="Belanja" />
+        <TabBtn tab={tab} setTab={setTab} id="progres" ikon="📈" label="Progres" />
+        <TabBtn tab={tab} setTab={setTab} id="upah" ikon="💰" label="Upah" />
+        <TabBtn tab={tab} setTab={setTab} id="rekap" ikon="📊" label="Rekap" />
+      </nav>
+    </div>
+  );
+}
+
+
+ReactDOM.createRoot(document.getElementById("root")).render(<LaporanHarian />);
+
+</script>
+</body>
+</html>

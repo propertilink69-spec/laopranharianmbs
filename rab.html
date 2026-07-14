@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aplikasi RAB Propertylink — PT Propertilink Mitra Bersama</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>body{margin:0}#loading{font-family:system-ui;color:#7C8A96;padding:40px;text-align:center}</style>
+</head>
+<body>
+<script>
+/* Penyimpanan otomatis: aktif hanya di file HTML mandiri milik pengguna */
+window.__rabStore = {
+  KEY: "rab-propertylink-autosave-v1",
+  save: function (d) { try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) {} },
+  load: function () { try { var s = localStorage.getItem(this.KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
+  clear: function () { try { localStorage.removeItem(this.KEY); } catch (e) {} },
+};
+try { var __t = "__rab_t"; localStorage.setItem(__t, "1"); localStorage.removeItem(__t); }
+catch (e) { window.__rabStore = null; }
+</script>
+<div id="root"><div id="loading">Memuat aplikasi RAB… (perlu koneksi internet saat pertama dibuka)</div></div>
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useEffect } = React;
+
+/* ============ DATA: Daftar harga satuan — bahan & upah borongan per unit ============ */
+const DB = [
+  // I. PEKERJAAN PERSIAPAN
+  { kat: "I. Pekerjaan Persiapan", uraian: "Pembersihan lahan & perataan", sat: "m2", bahan: 0, upah: 15000 },
+  { kat: "I. Pekerjaan Persiapan", uraian: "Pengukuran & pemasangan bouwplank", sat: "m'", bahan: 28000, upah: 25000 },
+  { kat: "I. Pekerjaan Persiapan", uraian: "Direksi keet / gudang sementara", sat: "m2", bahan: 380000, upah: 170000 },
+  { kat: "I. Pekerjaan Persiapan", uraian: "Mobilisasi & demobilisasi", sat: "ls", bahan: 1500000, upah: 0 },
+  // II. PEKERJAAN TANAH & PONDASI
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Galian tanah pondasi", sat: "m3", bahan: 0, upah: 95000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Urugan pasir bawah pondasi t=5cm", sat: "m3", bahan: 250000, upah: 50000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Pasangan pondasi batu belah 1:5", sat: "m3", bahan: 1050000, upah: 185000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Urugan tanah kembali", sat: "m3", bahan: 0, upah: 50000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Cerucuk kayu galam Ø8–10 p=4m (dipancang)", sat: "btg", bahan: 30000, upah: 8000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Pondasi footplat 50x50 K-225 (besi + bekisting)", sat: "ttk", bahan: 300000, upah: 125000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Pondasi footplat 60x60 K-225 (besi + bekisting)", sat: "ttk", bahan: 400000, upah: 150000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Pondasi footplat 80x80 K-225 (besi + bekisting)", sat: "ttk", bahan: 550000, upah: 175000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Pondasi footplat 100x100 K-225 (besi + bekisting)", sat: "ttk", bahan: 850000, upah: 250000 },
+  { kat: "II. Pekerjaan Tanah & Pondasi", uraian: "Tiang/tongkat kayu ulin 10/10 (rumah panggung)", sat: "m'", bahan: 165000, upah: 35000 },
+  // III. PEKERJAAN STRUKTUR BETON
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Sloof beton 15/20 K-225 (besi Ø10)", sat: "m'", bahan: 185000, upah: 60000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Sloof beton 15/40 K-225 (besi Ø10)", sat: "m'", bahan: 320000, upah: 85000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Sloof beton 15/60 K-225 (besi Ø10)", sat: "m'", bahan: 450000, upah: 110000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Kolom praktis 12/12 (besi Ø10)", sat: "m'", bahan: 120000, upah: 50000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Kolom praktis 12/12 (besi Ø8)", sat: "m'", bahan: 105000, upah: 50000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Kolom struktur 20/20 K-225", sat: "m'", bahan: 220000, upah: 70000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Ring balok 12/15", sat: "m'", bahan: 130000, upah: 55000 },
+  { kat: "III. Pekerjaan Struktur Beton", uraian: "Plat dak beton t=10cm K-225", sat: "m2", bahan: 500000, upah: 140000 },
+  // IV. PEKERJAAN DINDING
+  { kat: "IV. Pekerjaan Dinding", uraian: "Pasangan bata ringan (hebel) t=10cm", sat: "m2", bahan: 150000, upah: 45000 },
+  { kat: "IV. Pekerjaan Dinding", uraian: "Pasangan bata merah 1/2 bata 1:5", sat: "m2", bahan: 125000, upah: 50000 },
+  { kat: "IV. Pekerjaan Dinding", uraian: "Pasangan batako press 10x20x40 1:5", sat: "m2", bahan: 88000, upah: 40000 },
+  { kat: "IV. Pekerjaan Dinding", uraian: "Dinding partisi GRC board 6mm + rangka hollow", sat: "m2", bahan: 145000, upah: 55000 },
+  { kat: "IV. Pekerjaan Dinding", uraian: "Plesteran 1:5 t=15mm", sat: "m2", bahan: 35000, upah: 40000 },
+  { kat: "IV. Pekerjaan Dinding", uraian: "Acian dinding", sat: "m2", bahan: 14000, upah: 25000 },
+  // V. PEKERJAAN ATAP
+  { kat: "V. Pekerjaan Atap", uraian: "Rangka atap baja ringan C.75 (atap pelana)", sat: "m2", bahan: 150000, upah: 50000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Rangka atap baja ringan C.75 (atap limas/jurai)", sat: "m2", bahan: 175000, upah: 60000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Jurai/talang jurai atap", sat: "m'", bahan: 70000, upah: 25000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Rangka atap kayu ulin (kuda-kuda + kaso reng)", sat: "m2", bahan: 285000, upah: 65000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Penutup atap sirap ulin", sat: "m2", bahan: 185000, upah: 55000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Penutup atap spandek 0,35mm", sat: "m2", bahan: 105000, upah: 28000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Penutup atap genteng metal pasir", sat: "m2", bahan: 125000, upah: 32000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Nok / bubungan atap", sat: "m'", bahan: 60000, upah: 25000 },
+  { kat: "V. Pekerjaan Atap", uraian: "Lisplank GRC 20cm", sat: "m'", bahan: 50000, upah: 25000 },
+  // VI. PEKERJAAN LANTAI
+  { kat: "VI. Pekerjaan Lantai", uraian: "Urugan pasir bawah lantai t=10cm", sat: "m3", bahan: 250000, upah: 50000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Rabat beton lantai kerja t=5cm", sat: "m2", bahan: 72000, upah: 28000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Pasang keramik lantai 40x40", sat: "m2", bahan: 110000, upah: 55000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Pasang keramik lantai 50x50", sat: "m2", bahan: 130000, upah: 55000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Keramik lantai KM 25x25 anti slip", sat: "m2", bahan: 100000, upah: 50000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Pasang plin keramik t=10cm", sat: "m'", bahan: 18000, upah: 20000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Pasang granit 60x60", sat: "m2", bahan: 230000, upah: 70000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Lantai papan kayu ulin t=2cm + gelagar", sat: "m2", bahan: 425000, upah: 85000 },
+  { kat: "VI. Pekerjaan Lantai", uraian: "Keramik dinding KM/WC 25x40", sat: "m2", bahan: 100000, upah: 65000 },
+  // VII. PLAFON
+  { kat: "VII. Pekerjaan Plafon", uraian: "Rangka hollow + plafon gypsum 9mm", sat: "m2", bahan: 85000, upah: 42000 },
+  { kat: "VII. Pekerjaan Plafon", uraian: "Plafon PVC + rangka", sat: "m2", bahan: 100000, upah: 40000 },
+  { kat: "VII. Pekerjaan Plafon", uraian: "List plafon gypsum", sat: "m'", bahan: 16000, upah: 12000 },
+  // VIII. PINTU & JENDELA
+  { kat: "VIII. Pintu & Jendela", uraian: "Kusen + pintu panel kayu kelas II", sat: "unit", bahan: 1800000, upah: 275000 },
+  { kat: "VIII. Pintu & Jendela", uraian: "Kusen + pintu panel kayu ulin", sat: "unit", bahan: 2900000, upah: 350000 },
+  { kat: "VIII. Pintu & Jendela", uraian: "Pintu KM/WC PVC + kusen", sat: "unit", bahan: 700000, upah: 160000 },
+  { kat: "VIII. Pintu & Jendela", uraian: "Jendela aluminium + kaca 5mm", sat: "unit", bahan: 1050000, upah: 220000 },
+  { kat: "VIII. Pintu & Jendela", uraian: "Kunci tanam + handle 2 slaag", sat: "unit", bahan: 300000, upah: 50000 },
+  // IX. INSTALASI LISTRIK & PLUMBING
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Instalasi titik lampu + saklar", sat: "ttk", bahan: 145000, upah: 75000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Instalasi stop kontak", sat: "ttk", bahan: 135000, upah: 70000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Instalasi pipa air bersih PVC 1/2\"", sat: "ttk", bahan: 180000, upah: 95000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Instalasi pipa air kotor PVC 3\"", sat: "ttk", bahan: 245000, upah: 105000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Kloset duduk + pemasangan", sat: "unit", bahan: 1550000, upah: 275000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Septictank + resapan (pas. bata)", sat: "unit", bahan: 3100000, upah: 1650000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Bio septictank 1000L + pemasangan", sat: "unit", bahan: 3400000, upah: 750000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Gorong-gorong buis beton Ø100cm + pasang", sat: "m'", bahan: 950000, upah: 200000 },
+  { kat: "IX. Instalasi Listrik & Air", uraian: "Pasang kran + floor drain (aksesoris KM)", sat: "set", bahan: 175000, upah: 60000 },
+  // X. FINISHING
+  { kat: "X. Pekerjaan Finishing", uraian: "Cat dinding interior 2 lapis", sat: "m2", bahan: 17000, upah: 16000 },
+  { kat: "X. Pekerjaan Finishing", uraian: "Cat dinding eksterior (weathershield)", sat: "m2", bahan: 26000, upah: 18000 },
+  { kat: "X. Pekerjaan Finishing", uraian: "Cat plafon", sat: "m2", bahan: 13000, upah: 13000 },
+  { kat: "X. Pekerjaan Finishing", uraian: "Pembersihan akhir proyek", sat: "ls", bahan: 0, upah: 850000 },
+  // XI. PEKERJAAN LAINNYA
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Sumur bor + pompa air (±20–30m)", sat: "unit", bahan: 3500000, upah: 1500000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Tandon air 1.100L + menara besi", sat: "unit", bahan: 2600000, upah: 750000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Kanopi baja ringan + atap spandek", sat: "m2", bahan: 350000, upah: 100000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Pagar besi hollow + cat", sat: "m'", bahan: 450000, upah: 150000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Pagar tembok bata merah + plester aci 2 sisi (struktur terpisah)", sat: "m2", bahan: 195000, upah: 165000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Pagar tembok batako + plester aci 2 sisi (struktur terpisah)", sat: "m2", bahan: 165000, upah: 155000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Teralis jendela besi", sat: "m2", bahan: 285000, upah: 85000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Saluran drainase buis beton 1/2 Ø30", sat: "m'", bahan: 95000, upah: 45000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Rabat beton keliling bangunan t=7cm", sat: "m2", bahan: 85000, upah: 30000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Paving block halaman t=6cm", sat: "m2", bahan: 120000, upah: 35000 },
+  { kat: "XI. Pekerjaan Lainnya", uraian: "Taman + gebalan rumput", sat: "m2", bahan: 45000, upah: 20000 },
+];
+
+/* ============ KOEFISIEN KEBUTUHAN BAHAN per satuan pekerjaan (acuan SNI/AHSP, disederhanakan) ============ */
+const KOEF = {
+  "Pengukuran & pemasangan bouwplank": [["Kayu kaso 5/7", "m3", 0.012], ["Papan 2/20", "m3", 0.007], ["Paku", "kg", 0.02]],
+  "Urugan pasir bawah pondasi t=5cm": [["Pasir urug", "m3", 1.2]],
+  "Pasangan pondasi batu belah 1:5": [["Batu belah", "m3", 1.2], ["Semen PC", "kg", 136], ["Pasir pasang", "m3", 0.544]],
+  "Cerucuk kayu galam Ø8–10 p=4m (dipancang)": [["Kayu galam Ø8–10 (4m)", "btg", 1]],
+  "Pondasi footplat 50x50 K-225 (besi + bekisting)": [["Semen PC", "kg", 18.6], ["Pasir beton", "m3", 0.025], ["Kerikil/split", "m3", 0.039], ["Besi beton \u00d810 SNI (12m)", "btg", 1.1], ["Papan bekisting", "m3", 0.004]],
+  "Pondasi footplat 60x60 K-225 (besi + bekisting)": [["Semen PC", "kg", 33], ["Pasir beton", "m3", 0.045], ["Kerikil/split", "m3", 0.07], ["Besi beton \u00d810 SNI (12m)", "btg", 1.6], ["Papan bekisting", "m3", 0.006]],
+  "Pondasi footplat 80x80 K-225 (besi + bekisting)": [["Semen PC", "kg", 59.4], ["Pasir beton", "m3", 0.08], ["Kerikil/split", "m3", 0.125], ["Besi beton \u00d810 SNI (12m)", "btg", 2.7], ["Papan bekisting", "m3", 0.008]],
+  "Pondasi footplat 100x100 K-225 (besi + bekisting)": [["Semen PC", "kg", 92.8], ["Pasir beton", "m3", 0.125], ["Kerikil/split", "m3", 0.195], ["Besi beton \u00d810 SNI (12m)", "btg", 4.32], ["Papan bekisting", "m3", 0.012]],
+  "Sloof beton 15/20 K-225 (besi Ø10)": [["Semen PC", "kg", 11.2], ["Pasir beton", "m3", 0.015], ["Kerikil/split", "m3", 0.024], ["Besi beton \u00d810 SNI (12m)", "btg", 0.46], ["Papan bekisting", "m3", 0.004]],
+  "Sloof beton 15/40 K-225 (besi \u00d810)": [["Semen PC", "kg", 22.3], ["Pasir beton", "m3", 0.03], ["Kerikil/split", "m3", 0.047], ["Besi beton \u00d810 SNI (12m)", "btg", 0.88], ["Papan bekisting", "m3", 0.008]],
+  "Sloof beton 15/60 K-225 (besi \u00d810)": [["Semen PC", "kg", 33.4], ["Pasir beton", "m3", 0.045], ["Kerikil/split", "m3", 0.07], ["Besi beton \u00d810 SNI (12m)", "btg", 1.28], ["Papan bekisting", "m3", 0.011]],
+  "Kolom praktis 12/12 (besi Ø10)": [["Semen PC", "kg", 5.4], ["Pasir beton", "m3", 0.008], ["Kerikil/split", "m3", 0.011], ["Besi beton \u00d810 SNI (12m)", "btg", 0.34], ["Papan bekisting", "m3", 0.003]],
+  "Kolom praktis 12/12 (besi \u00d88)": [["Semen PC", "kg", 5.4], ["Pasir beton", "m3", 0.008], ["Kerikil/split", "m3", 0.011], ["Besi beton \u00d88 SNI (12m)", "btg", 0.38], ["Papan bekisting", "m3", 0.003]],
+  "Sumur bor + pompa air (±20–30m)": [["Pipa PVC 4\" casing (4m)", "btg", 6], ["Pipa PVC 1\" AW (4m)", "btg", 6], ["Pompa air jet pump", "unit", 1]],
+  "Kolom struktur 20/20 K-225": [["Semen PC", "kg", 14.9], ["Pasir beton", "m3", 0.02], ["Kerikil/split", "m3", 0.031], ["Besi beton \u00d810 SNI (12m)", "btg", 0.7], ["Papan bekisting", "m3", 0.005]],
+  "Ring balok 12/15": [["Semen PC", "kg", 6.7], ["Pasir beton", "m3", 0.009], ["Kerikil/split", "m3", 0.014], ["Besi beton \u00d810 SNI (12m)", "btg", 0.38], ["Papan bekisting", "m3", 0.003]],
+  "Plat dak beton t=10cm K-225": [["Semen PC", "kg", 37.1], ["Pasir beton", "m3", 0.05], ["Kerikil/split", "m3", 0.078], ["Besi beton \u00d810 SNI (12m)", "btg", 1.35], ["Papan bekisting", "m3", 0.012]],
+  "Pasangan bata ringan (hebel) t=10cm": [["Bata ringan 10x20x60", "bh", 8.4], ["Semen instan perekat", "kg", 4.5]],
+  "Pasangan bata merah 1/2 bata 1:5": [["Bata merah", "bh", 70], ["Semen PC", "kg", 9.7], ["Pasir pasang", "m3", 0.045]],
+  "Pasangan batako press 10x20x40 1:5": [["Batako press 10x20x40", "bh", 12.5], ["Semen PC", "kg", 8.3], ["Pasir pasang", "m3", 0.035]],
+  "Tiang/tongkat kayu ulin 10/10 (rumah panggung)": [["Kayu ulin (balok/papan)", "m3", 0.01], ["Paku", "kg", 0.05]],
+  "Dinding partisi GRC board 6mm + rangka hollow": [["GRC board 6mm (1,2x2,4m)", "lbr", 0.37], ["Hollow 4x4 & 2x4 (4m)", "btg", 1.1], ["Sekrup gypsum", "bh", 15], ["Compound + tape", "kg", 0.3]],
+  "Rangka atap kayu ulin (kuda-kuda + kaso reng)": [["Kayu ulin (balok/papan)", "m3", 0.016], ["Paku", "kg", 0.15]],
+  "Penutup atap sirap ulin": [["Sirap ulin", "m2", 1.1], ["Paku", "kg", 0.1]],
+  "Lantai papan kayu ulin t=2cm + gelagar": [["Kayu ulin (balok/papan)", "m3", 0.035], ["Paku", "kg", 0.15]],
+  "Kusen + pintu panel kayu ulin": [["Kusen + daun pintu ulin (set)", "set", 1], ["Engsel pintu 4\"", "bh", 3]],
+  "Plesteran 1:5 t=15mm": [["Semen PC", "kg", 10.8], ["Pasir pasang", "m3", 0.026]],
+  "Acian dinding": [["Semen PC", "kg", 3.25]],
+  "Rangka atap baja ringan C.75 (atap pelana)": [["Kanal C75 (6m)", "btg", 0.7], ["Reng baja ringan (6m)", "btg", 0.9], ["Sekrup baja ringan", "bh", 12]],
+  "Rangka atap baja ringan C.75 (atap limas/jurai)": [["Kanal C75 (6m)", "btg", 0.85], ["Reng baja ringan (6m)", "btg", 1.0], ["Sekrup baja ringan", "bh", 14]],
+  "Jurai/talang jurai atap": [["Talang jurai seng/galvalum", "m'", 1.1], ["Sekrup atap", "bh", 5]],
+  "Penutup atap spandek 0,35mm": [["Spandek 0,35mm", "m2", 1.05], ["Sekrup atap", "bh", 8]],
+  "Penutup atap genteng metal pasir": [["Genteng metal pasir", "m2", 1.05], ["Sekrup atap", "bh", 10]],
+  "Nok / bubungan atap": [["Nok metal", "m'", 1.1], ["Sekrup atap", "bh", 5]],
+  "Lisplank GRC 20cm": [["Lisplank GRC 20cm (2,4m)", "btg", 0.45], ["Sekrup GRC", "bh", 6]],
+  "Urugan pasir bawah lantai t=10cm": [["Pasir urug", "m3", 1.2]],
+  "Rabat beton lantai kerja t=5cm": [["Semen PC", "kg", 9.2], ["Pasir beton", "m3", 0.026], ["Kerikil/split", "m3", 0.041]],
+  "Pasang keramik lantai 40x40": [["Keramik 40x40", "dus", 1.06], ["Semen PC", "kg", 10], ["Pasir pasang", "m3", 0.023], ["Semen nat", "kg", 0.5]],
+  "Pasang keramik lantai 50x50": [["Keramik 50x50", "dus", 1.06], ["Semen PC", "kg", 10], ["Pasir pasang", "m3", 0.023], ["Semen nat", "kg", 0.5]],
+  "Keramik lantai KM 25x25 anti slip": [["Keramik 25x25 anti slip", "m2", 1.06], ["Semen PC", "kg", 10], ["Pasir pasang", "m3", 0.023], ["Semen nat", "kg", 0.5]],
+  "Pasang plin keramik t=10cm": [["Keramik 40x40", "dus", 0.08], ["Semen PC", "kg", 1.5], ["Pasir pasang", "m3", 0.003], ["Semen nat", "kg", 0.1]],
+  "Pasang granit 60x60": [["Granit 60x60", "m2", 1.06], ["Mortar perekat granit", "kg", 5], ["Semen nat", "kg", 0.4]],
+  "Keramik dinding KM/WC 25x40": [["Keramik dinding 25x40", "m2", 1.06], ["Semen PC", "kg", 9.3], ["Pasir pasang", "m3", 0.018], ["Semen nat", "kg", 0.5]],
+  "Rangka hollow + plafon gypsum 9mm": [["Gypsum 9mm (1,2x2,4m)", "lbr", 0.38], ["Hollow 4x4 & 2x4 (4m)", "btg", 1.1], ["Compound + tape", "kg", 0.5], ["Sekrup gypsum", "bh", 15]],
+  "Plafon PVC + rangka": [["Panel PVC (4m)", "lbr", 1.3], ["Hollow 4x4 & 2x4 (4m)", "btg", 1.1], ["Sekrup", "bh", 12]],
+  "List plafon gypsum": [["List gypsum (2m)", "btg", 0.55], ["Compound", "kg", 0.1]],
+  "Kusen + pintu panel kayu kelas II": [["Kusen + daun pintu panel (set)", "set", 1], ["Engsel pintu 4\"", "bh", 3]],
+  "Pintu KM/WC PVC + kusen": [["Pintu PVC + kusen (set)", "set", 1]],
+  "Jendela aluminium + kaca 5mm": [["Jendela aluminium + kaca (set)", "set", 1]],
+  "Kunci tanam + handle 2 slaag": [["Kunci tanam + handle", "set", 1]],
+  "Instalasi titik lampu + saklar": [["Kabel NYM 2x1,5", "m'", 10], ["Pipa conduit 5/8\"", "btg", 0.8], ["Fitting + lampu LED", "bh", 1], ["Saklar", "bh", 1], ["Tee dos + inbow dos", "bh", 1]],
+  "Instalasi stop kontak": [["Kabel NYM 3x2,5", "m'", 8], ["Pipa conduit 5/8\"", "btg", 0.8], ["Stop kontak", "bh", 1], ["Inbow dos", "bh", 1]],
+  "Instalasi pipa air bersih PVC 1/2\"": [["Pipa PVC 1/2\" AW (4m)", "btg", 1], ["Fitting PVC 1/2\"", "ls", 1]],
+  "Instalasi pipa air kotor PVC 3\"": [["Pipa PVC 3\" D (4m)", "btg", 1], ["Fitting PVC 3\"", "ls", 1]],
+  "Kloset duduk + pemasangan": [["Kloset duduk", "unit", 1], ["Semen PC", "kg", 5]],
+  "Septictank + resapan (pas. bata)": [["Bata merah", "bh", 550], ["Semen PC", "kg", 320], ["Pasir pasang", "m3", 1], ["Pipa PVC 3\" D (4m)", "btg", 2], ["Buis/tutup beton", "ls", 1]],
+  "Bio septictank 1000L + pemasangan": [["Bio septictank 1000L", "unit", 1], ["Pipa PVC 3\" D (4m)", "btg", 1], ["Pasir urug", "m3", 0.3], ["Semen PC", "kg", 10]],
+  "Gorong-gorong buis beton Ø100cm + pasang": [["Buis beton Ø100 (1m)", "bh", 1], ["Pasir urug", "m3", 0.05], ["Semen PC", "kg", 5]],
+  "Pasang kran + floor drain (aksesoris KM)": [["Kran air", "bh", 1], ["Floor drain", "bh", 1]],
+  "Cat dinding interior 2 lapis": [["Cat interior", "ltr", 0.18], ["Plamir/sealer", "kg", 0.1]],
+  "Cat dinding eksterior (weathershield)": [["Cat eksterior (weathershield)", "ltr", 0.2], ["Sealer eksterior", "kg", 0.1]],
+  "Cat plafon": [["Cat plafon/interior", "ltr", 0.15]],
+  "Tandon air 1.100L + menara besi": [["Tandon air 1.100L", "unit", 1], ["Besi siku 50x50 (6m)", "btg", 6], ["Cat besi", "ltr", 1]],
+  "Kanopi baja ringan + atap spandek": [["Kanal C75 (6m)", "btg", 0.9], ["Spandek 0,35mm", "m2", 1.05], ["Sekrup atap", "bh", 10]],
+  "Pagar besi hollow + cat": [["Besi hollow 40x40 (6m)", "btg", 2.5], ["Cat besi", "ltr", 0.25]],
+  "Pagar tembok bata merah + plester aci 2 sisi (struktur terpisah)": [["Bata merah", "bh", 70], ["Semen PC", "kg", 38], ["Pasir pasang", "m3", 0.12]],
+  "Pagar tembok batako + plester aci 2 sisi (struktur terpisah)": [["Batako press 10x20x40", "bh", 12.5], ["Semen PC", "kg", 36], ["Pasir pasang", "m3", 0.115]],
+  "Teralis jendela besi": [["Besi hollow 20x20 / nako (6m)", "btg", 2], ["Cat besi", "ltr", 0.2]],
+  "Saluran drainase buis beton 1/2 Ø30": [["Buis beton 1/2 Ø30 (1m)", "bh", 1.05], ["Semen PC", "kg", 3], ["Pasir pasang", "m3", 0.01]],
+  "Rabat beton keliling bangunan t=7cm": [["Semen PC", "kg", 12.9], ["Pasir beton", "m3", 0.036], ["Kerikil/split", "m3", 0.057]],
+  "Paving block halaman t=6cm": [["Paving block t=6cm", "bh", 44], ["Pasir urug/abu batu", "m3", 0.06]],
+  "Taman + gebalan rumput": [["Gebalan rumput", "m2", 1.1], ["Tanah subur/pupuk", "m3", 0.05]],
+};
+
+/* ============ Harga satuan material (kisaran pasar Palangka Raya, Juli 2026 — dapat diedit) ============ */
+const HARGA_BAHAN = {
+  "Keramik 50x50": 110000, "Keramik 25x25 anti slip": 85000, "Talang jurai seng/galvalum": 60000,
+  "Bio septictank 1000L": 3200000, "Buis beton Ø100 (1m)": 900000, "Kran air": 65000, "Floor drain": 55000,
+  "Batako press 10x20x40": 5000, "Kayu ulin (balok/papan)": 10500000, "Sirap ulin": 155000,
+  "GRC board 6mm (1,2x2,4m)": 95000, "Kusen + daun pintu ulin (set)": 2750000,
+  "Pipa PVC 4\" casing (4m)": 160000, "Pipa PVC 1\" AW (4m)": 65000, "Pompa air jet pump": 1700000,
+  "Besi beton \u00d810 SNI (12m)": 110000, "Besi beton \u00d88 SNI (12m)": 70000, "Bata merah": 1200,
+  "Kayu galam Ø8–10 (4m)": 30000, "Tandon air 1.100L": 1900000, "Besi siku 50x50 (6m)": 165000,
+  "Cat besi": 65000, "Besi hollow 40x40 (6m)": 135000, "Besi hollow 20x20 / nako (6m)": 85000,
+  "Buis beton 1/2 Ø30 (1m)": 65000, "Paving block t=6cm": 2500, "Pasir urug/abu batu": 300000,
+  "Gebalan rumput": 30000, "Tanah subur/pupuk": 250000, "Bata ringan 10x20x60": 10000, "Batu belah": 850000, "Buis/tutup beton": 350000,
+  "Cat eksterior (weathershield)": 95000, "Cat interior": 55000, "Cat plafon/interior": 50000,
+  "Compound": 12000, "Compound + tape": 15000, "Engsel pintu 4\"": 25000,
+  "Fitting + lampu LED": 65000, "Fitting PVC 1/2\"": 35000, "Fitting PVC 3\"": 60000,
+  "Genteng metal pasir": 110000, "Granit 60x60": 210000, "Gypsum 9mm (1,2x2,4m)": 78000,
+  "Hollow 4x4 & 2x4 (4m)": 32000, "Inbow dos": 5000, "Jendela aluminium + kaca (set)": 1050000,
+  "Kabel NYM 2x1,5": 9000, "Kabel NYM 3x2,5": 16000, "Kanal C75 (6m)": 115000,
+  "Kayu kaso 5/7": 3200000, "Keramik 40x40": 68000, "Keramik dinding 25x40": 95000,
+  "Kerikil/split": 550000, "Kloset duduk": 1500000, "Kunci tanam + handle": 300000,
+  "Kusen + daun pintu panel (set)": 1750000, "Lisplank GRC 20cm (2,4m)": 95000, "List gypsum (2m)": 28000,
+  "Mortar perekat granit": 12000, "Nok metal": 55000, "Paku": 25000, "Panel PVC (4m)": 75000,
+  "Papan 2/20": 3000000, "Papan bekisting": 2800000,
+  "Pasir beton": 350000, "Pasir pasang": 300000, "Pasir urug": 250000,
+  "Pintu PVC + kusen (set)": 700000, "Pipa conduit 5/8\"": 12000,
+  "Pipa PVC 1/2\" AW (4m)": 45000, "Pipa PVC 3\" D (4m)": 105000, "Plamir/sealer": 30000,
+  "Reng baja ringan (6m)": 55000, "Saklar": 25000, "Sealer eksterior": 40000,
+  "Sekrup": 400, "Sekrup atap": 500, "Sekrup baja ringan": 400, "Sekrup GRC": 500, "Sekrup gypsum": 300,
+  "Semen instan perekat": 2500, "Semen nat": 15000, "Semen PC": 1800,
+  "Spandek 0,35mm": 100000, "Stop kontak": 30000, "Tee dos + inbow dos": 8000,
+};
+
+const KATEGORI = [...new Set(DB.map((d) => d.kat))];
+const SATUAN = ["m2", "m3", "m'", "unit", "ttk", "ls", "bh", "btg", "kg"];
+
+const rp = (n) =>
+  "Rp " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.round(n || 0));
+const num = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n || 0);
+
+/* ---- Terbilang (angka → kata) ---- */
+const SATUAN_KATA = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+function terbilang(n) {
+  n = Math.floor(Math.abs(n));
+  if (n < 12) return SATUAN_KATA[n];
+  if (n < 20) return terbilang(n - 10) + " belas";
+  if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh " + terbilang(n % 10);
+  if (n < 200) return "seratus " + terbilang(n - 100);
+  if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus " + terbilang(n % 100);
+  if (n < 2000) return "seribu " + terbilang(n - 1000);
+  if (n < 1e6) return terbilang(Math.floor(n / 1000)) + " ribu " + terbilang(n % 1000);
+  if (n < 1e9) return terbilang(Math.floor(n / 1e6)) + " juta " + terbilang(n % 1e6);
+  if (n < 1e12) return terbilang(Math.floor(n / 1e9)) + " miliar " + terbilang(n % 1e9);
+  return terbilang(Math.floor(n / 1e12)) + " triliun " + terbilang(n % 1e12);
+}
+const terbilangRp = (n) =>
+  (terbilang(n).replace(/\s+/g, " ").trim() + " rupiah").replace(/^./, (c) => c.toUpperCase());
+
+/* tampilan input angka: 0 ditampilkan kosong agar mudah diketik ulang */
+const nv = (v) => (v ? v : "");
+
+let uid = 100;
+const newId = () => ++uid;
+
+/* ---- Item awal contoh (rumah tinggal sederhana) ---- */
+const seed = [
+  ["I. Pekerjaan Persiapan", "Pembersihan lahan & perataan", 120],
+  ["I. Pekerjaan Persiapan", "Pengukuran & pemasangan bouwplank", 42],
+  ["II. Pekerjaan Tanah & Pondasi", "Galian tanah pondasi", 14.5],
+  ["II. Pekerjaan Tanah & Pondasi", "Cerucuk kayu galam Ø8–10 p=4m (dipancang)", 64],
+  ["II. Pekerjaan Tanah & Pondasi", "Pondasi footplat 80x80 K-225 (besi + bekisting)", 16],
+  ["III. Pekerjaan Struktur Beton", "Sloof beton 15/20 K-225 (besi Ø10)", 46],
+  ["III. Pekerjaan Struktur Beton", "Kolom praktis 12/12 (besi Ø10)", 52],
+  ["IV. Pekerjaan Dinding", "Pasangan bata ringan (hebel) t=10cm", 168],
+  ["IV. Pekerjaan Dinding", "Plesteran 1:5 t=15mm", 336],
+  ["IV. Pekerjaan Dinding", "Acian dinding", 336],
+  ["V. Pekerjaan Atap", "Rangka atap baja ringan C.75 (atap pelana)", 96],
+  ["V. Pekerjaan Atap", "Penutup atap spandek 0,35mm", 96],
+  ["VI. Pekerjaan Lantai", "Pasang keramik lantai 40x40", 70],
+  ["IX. Instalasi Listrik & Air", "Instalasi titik lampu + saklar", 10],
+  ["X. Pekerjaan Finishing", "Cat dinding interior 2 lapis", 300],
+].map(([kat, uraian, vol]) => {
+  const d = DB.find((x) => x.kat === kat && x.uraian === uraian);
+  return { id: newId(), kat, uraian, sat: d.sat, vol, bahan: d.bahan, upah: d.upah };
+});
+
+function RABApp() {
+  const [tab, setTab] = useState("rab"); // rab | upah
+  const [proyek, setProyek] = useState({
+    nama: "Pembangunan Rumah Tinggal Tipe 70",
+    pemilik: "",
+    lokasi: "Palangka Raya, Kalimantan Tengah",
+    luas: 70,
+    tanggal: new Date().toISOString().slice(0, 10),
+  });
+  const [items, setItems] = useState(seed);
+  const [db, setDb] = useState(DB.map((d) => ({ ...d, id: newId() })));
+  const [overhead, setOverhead] = useState(10);
+  const [pakaiPpn, setPakaiPpn] = useState(true);
+  const [ppn, setPpn] = useState(11);
+  const [bulat, setBulat] = useState(100000);
+  const [pilihDb, setPilihDb] = useState("");
+  const [katBaru, setKatBaru] = useState(KATEGORI[0]);
+  const [luasAcuan, setLuasAcuan] = useState(70);
+  const [waste, setWaste] = useState(5);
+  const [hargaBahan, setHargaBahan] = useState({ ...HARGA_BAHAN });
+  const [ubahBahan, setUbahBahan] = useState({}); // { "nama|sat": { qty?, hapus? } }
+  const [bahanTambahan, setBahanTambahan] = useState([]); // material manual dari lapangan
+  const [formBahan, setFormBahan] = useState({ nama: "", sat: "bh", qty: 1, harga: 0 });
+  const [belanja, setBelanja] = useState([]); // catatan pembelian harian
+  const [kasbon, setKasbon] = useState([]); // kasbon/upah mingguan tukang
+  const hariIni = () => new Date().toISOString().slice(0, 10);
+
+  const setItem = (id, k, v) =>
+    setItems((arr) => arr.map((it) => (it.id === id ? { ...it, [k]: v } : it)));
+  const hapus = (id) => setItems((arr) => arr.filter((it) => it.id !== id));
+
+  const tambahDariDb = () => {
+    const d = db.find((x) => x.id === Number(pilihDb));
+    if (!d) return;
+    setItems((arr) => [...arr, { id: newId(), kat: d.kat, uraian: d.uraian, sat: d.sat, vol: 0, bahan: d.bahan, upah: d.upah }]);
+    setPilihDb("");
+  };
+  const tambahKosong = (kat) =>
+    setItems((arr) => [...arr, { id: newId(), kat: kat || KATEGORI[0], uraian: "", sat: "m2", vol: 0, bahan: 0, upah: 0 }]);
+
+  const rasioLuas = luasAcuan > 0 && proyek.luas > 0 ? proyek.luas / luasAcuan : 1;
+  const perluSkala = items.length > 0 && luasAcuan > 0 && proyek.luas > 0 && Math.abs(rasioLuas - 1) > 0.001;
+  const skalakanVolume = () => {
+    setItems((arr) => arr.map((it) => {
+      if (it.sat === "ls") return it; // lumpsum tidak diskalakan
+      const v = (it.vol || 0) * rasioLuas;
+      const vol = ["unit", "ttk", "bh", "btg"].includes(it.sat) ? Math.round(v) : Math.round(v * 100) / 100;
+      return { ...it, vol };
+    }));
+    setLuasAcuan(proyek.luas);
+  };
+  const abaikanSkala = () => setLuasAcuan(proyek.luas);
+
+  const setDbRow = (id, k, v) =>
+    setDb((arr) => arr.map((d) => (d.id === id ? { ...d, [k]: v } : d)));
+
+  /* ---- Perhitungan ---- */
+  const grup = useMemo(() => {
+    const g = {};
+    for (const it of items) {
+      (g[it.kat] ||= []).push(it);
+    }
+    return Object.entries(g).sort((a, b) => KATEGORI.indexOf(a[0]) - KATEGORI.indexOf(b[0]));
+  }, [items]);
+
+  const tot = useMemo(() => {
+    let bahan = 0, upah = 0;
+    for (const it of items) {
+      bahan += (it.vol || 0) * (it.bahan || 0);
+      upah += (it.vol || 0) * (it.upah || 0);
+    }
+    const sub = bahan + upah;
+    const oh = (sub * (overhead || 0)) / 100;
+    const dpp = sub + oh;
+    const pjk = pakaiPpn ? (dpp * (ppn || 0)) / 100 : 0;
+    const raw = dpp + pjk;
+    const grand = bulat > 0 ? Math.ceil(raw / bulat) * bulat : raw;
+    return { bahan, upah, sub, oh, dpp, pjk, raw, grand, pembulatan: grand - raw };
+  }, [items, overhead, pakaiPpn, ppn, bulat]);
+
+  const bahan = useMemo(() => {
+    const m = {};
+    for (const it of items) {
+      const ks = KOEF[it.uraian];
+      if (!ks || !it.vol) continue;
+      for (const [nama, sat, k] of ks) {
+        const key = nama + "|" + sat;
+        (m[key] ||= { nama, sat, qty: 0 }).qty += it.vol * k;
+      }
+    }
+    return Object.values(m).sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  }, [items]);
+
+  /* Daftar final: hasil otomatis + penyesuaian lapangan + material tambahan */
+  const bahanFinal = useMemo(() => {
+    const rows = [];
+    for (const b of bahan) {
+      const key = b.nama + "|" + b.sat;
+      const adj = ubahBahan[key];
+      if (adj?.hapus) continue;
+      const w = b.qty * (1 + waste / 100);
+      const beliAuto = Math.ceil(w);
+      const beli = adj?.qty != null ? adj.qty : beliAuto;
+      rows.push({ key, nama: b.nama, sat: b.sat, qty: b.qty, w, beliAuto, beli, manual: adj?.qty != null, custom: false });
+    }
+    for (const t of bahanTambahan) {
+      rows.push({ key: "custom-" + t.id, id: t.id, nama: t.nama, sat: t.sat, qty: null, w: null, beliAuto: null, beli: t.qty, manual: false, custom: true });
+    }
+    return rows;
+  }, [bahan, ubahBahan, bahanTambahan, waste]);
+
+  const adaPenyesuaian = useMemo(
+    () => Object.keys(ubahBahan).length > 0 || bahanTambahan.length > 0,
+    [ubahBahan, bahanTambahan]
+  );
+
+  const setBeli = (row, v) => {
+    if (row.custom) {
+      setBahanTambahan((arr) => arr.map((t) => (t.id === row.id ? { ...t, qty: v } : t)));
+    } else {
+      setUbahBahan((m) => ({ ...m, [row.key]: { ...m[row.key], qty: v } }));
+    }
+  };
+  const resetBeli = (row) =>
+    setUbahBahan((m) => {
+      const c = { ...m };
+      if (c[row.key]) { delete c[row.key].qty; if (!c[row.key].hapus) delete c[row.key]; }
+      return c;
+    });
+  const hapusBahan = (row) => {
+    if (row.custom) setBahanTambahan((arr) => arr.filter((t) => t.id !== row.id));
+    else setUbahBahan((m) => ({ ...m, [row.key]: { ...m[row.key], hapus: true } }));
+  };
+  const pulihkanSemua = () => { setUbahBahan({}); setBahanTambahan([]); };
+  const tambahBahanManual = () => {
+    if (!formBahan.nama.trim()) return;
+    const id = newId();
+    setBahanTambahan((arr) => [...arr, { id, nama: formBahan.nama.trim(), sat: formBahan.sat, qty: formBahan.qty || 1 }]);
+    if (formBahan.harga > 0) setHargaBahan((h) => ({ ...h, [formBahan.nama.trim()]: formBahan.harga }));
+    setFormBahan({ nama: "", sat: "bh", qty: 1, harga: 0 });
+  };
+
+  const totalBelanja = useMemo(
+    () => bahanFinal.reduce((s, r) => s + (r.beli || 0) * (hargaBahan[r.nama] || 0), 0),
+    [bahanFinal, hargaBahan]
+  );
+
+  const exportBahanCSV = () => {
+    const rows = [["Material", "Satuan", "Kebutuhan Bersih", `+ Waste ${waste}%`, "Jumlah Beli", "Keterangan", "Harga Satuan", "Jumlah"]];
+    for (const r of bahanFinal) {
+      const hs = hargaBahan[r.nama] || 0;
+      const ket = r.custom ? "tambahan lapangan" : r.manual ? "disesuaikan manual" : "otomatis";
+      rows.push([r.nama, r.sat, r.qty == null ? "" : r.qty.toFixed(2), r.w == null ? "" : r.w.toFixed(2), r.beli, ket, hs, r.beli * hs]);
+      if (r.nama === "Semen PC" && r.w != null) rows.push(["Semen PC (konversi sak 40kg)", "sak", (r.qty / 40).toFixed(2), (r.w / 40).toFixed(2), Math.ceil(r.beli / 40), "", hs * 40, Math.ceil(r.beli / 40) * hs * 40]);
+    }
+    rows.push([], ["", "", "", "", "", "", "TOTAL ESTIMASI BELANJA MATERIAL", totalBelanja]);
+    const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `Kebutuhan Bahan - ${proyek.nama || "Proyek"}.csv`;
+    a.click();
+  };
+
+  const tambahBelanja = () =>
+    setBelanja((arr) => [...arr, { id: newId(), tgl: hariIni(), nama: "", sat: "bh", qty: 1, harga: 0, ket: "" }]);
+  const setBelanjaRow = (id, k, v) =>
+    setBelanja((arr) => arr.map((b) => (b.id === id ? { ...b, [k]: v } : b)));
+  const hapusBelanja = (id) => setBelanja((arr) => arr.filter((b) => b.id !== id));
+
+  /* jumlah yang sudah dibeli per material (cocokkan nama persis) */
+  const terbeliMap = useMemo(() => {
+    const m = {};
+    for (const b of belanja) if (b.nama) m[b.nama] = (m[b.nama] || 0) + (b.qty || 0);
+    return m;
+  }, [belanja]);
+
+  const catatBeliDariBahan = (r) => {
+    const sudah = terbeliMap[r.nama] || 0;
+    const sisa = Math.max(0, (r.beli || 0) - sudah);
+    setBelanja((arr) => [...arr, {
+      id: newId(), tgl: hariIni(), nama: r.nama, sat: r.sat,
+      qty: sisa > 0 ? sisa : (r.beli || 1), harga: hargaBahan[r.nama] || 0, ket: "",
+    }]);
+    setTab("belanja");
+  };
+
+  /* saat nama material dipilih/diketik dan cocok dengan Kebutuhan Bahan:
+     satuan, sisa kebutuhan, dan harga terisi otomatis */
+  const isiNamaBelanja = (id, nama) => {
+    const r = bahanFinal.find((x) => x.nama === nama);
+    setBelanja((arr) => arr.map((b) => {
+      if (b.id !== id) return b;
+      const upd = { ...b, nama };
+      if (r) {
+        const sudah = terbeliMap[nama] || 0;
+        const sisa = Math.max(0, (r.beli || 0) - sudah);
+        upd.sat = r.sat;
+        if (!b.harga) upd.harga = hargaBahan[nama] || 0;
+        if (!b.qty || b.qty === 1) upd.qty = sisa > 0 ? sisa : (r.beli || 1);
+      }
+      return upd;
+    }));
+  };
+
+  const belanjaUrut = useMemo(() => [...belanja].sort((a, b) => (a.tgl || "").localeCompare(b.tgl || "")), [belanja]);
+  const totalRealisasi = useMemo(() => belanja.reduce((s, b) => s + (b.qty || 0) * (b.harga || 0), 0), [belanja]);
+
+  const exportBelanjaCSV = () => {
+    const rows = [["Tanggal", "Material", "Satuan", "Qty", "Harga Satuan", "Jumlah", "Toko/Keterangan"]];
+    for (const b of belanjaUrut) rows.push([b.tgl, b.nama, b.sat, b.qty, b.harga, (b.qty || 0) * (b.harga || 0), b.ket]);
+    rows.push([], ["", "", "", "", "TOTAL REALISASI", totalRealisasi],
+      ["", "", "", "", "ANGGARAN MATERIAL", totalBelanja],
+      ["", "", "", "", "SISA ANGGARAN", totalBelanja - totalRealisasi]);
+    const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `Belanja Harian - ${proyek.nama || "Proyek"}.csv`;
+    a.click();
+  };
+
+  const tambahKasbon = () =>
+    setKasbon((arr) => [...arr, { id: newId(), tgl: hariIni(), nama: "", jumlah: 0, ket: "" }]);
+  const setKasbonRow = (id, k, v) =>
+    setKasbon((arr) => arr.map((b) => (b.id === id ? { ...b, [k]: v } : b)));
+  const hapusKasbon = (id) => setKasbon((arr) => arr.filter((b) => b.id !== id));
+
+  const seninMinggu = (tgl) => {
+    if (!tgl) return "";
+    const d = new Date(tgl + "T00:00:00");
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  };
+  const kasbonUrut = useMemo(() => [...kasbon].sort((a, b) => (a.tgl || "").localeCompare(b.tgl || "")), [kasbon]);
+  const totalKasbon = useMemo(() => kasbon.reduce((s, b) => s + (b.jumlah || 0), 0), [kasbon]);
+  const kasbonPerTukang = useMemo(() => {
+    const m = {};
+    for (const b of kasbon) if (b.nama) m[b.nama] = (m[b.nama] || 0) + (b.jumlah || 0);
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+  }, [kasbon]);
+
+  const exportKasbonCSV = () => {
+    const rows = [["Tanggal", "Minggu (mulai Senin)", "Nama Tukang/Mandor", "Jumlah", "Keterangan"]];
+    for (const b of kasbonUrut) rows.push([b.tgl, seninMinggu(b.tgl), b.nama, b.jumlah, b.ket]);
+    rows.push([], ["", "", "TOTAL KASBON/TERBAYAR", totalKasbon],
+      ["", "", "ANGGARAN UPAH BORONGAN (RAB)", tot.upah],
+      ["", "", "SISA UPAH BELUM DIBAYAR", tot.upah - totalKasbon]);
+    const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `Kasbon Tukang - ${proyek.nama || "Proyek"}.csv`;
+    a.click();
+  };
+
+  const exportExcel = () => {
+    const NAVY = "1B3A5C", CREAM = "F7F4ED", SAND = "EDE9DB", GREY = "7C8A96", LINE = "B9C2CA";
+    const bTh = { style: "thin", color: { rgb: LINE } };
+    const bd = { top: bTh, bottom: bTh, left: bTh, right: bTh };
+    const S = {
+      co: { font: { bold: true, sz: 13, color: { rgb: NAVY } } },
+      tag: { font: { sz: 10, color: { rgb: GREY } } },
+      big: { font: { bold: true, sz: 16, color: { rgb: NAVY } }, alignment: { horizontal: "center", vertical: "center" } },
+      lbl: { font: { sz: 10 } },
+      val: { font: { sz: 10, bold: true } },
+      head: { fill: { fgColor: { rgb: NAVY } }, font: { bold: true, color: { rgb: "FFFFFF" }, sz: 10 }, alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: bd },
+      sec: { font: { bold: true, sz: 10, color: { rgb: NAVY } }, fill: { fgColor: { rgb: SAND } }, border: bd },
+      cell: { font: { sz: 10 }, border: bd },
+      ctr: { font: { sz: 10 }, border: bd, alignment: { horizontal: "center" } },
+      num: { font: { sz: 10 }, border: bd, alignment: { horizontal: "right" } },
+      sub: { font: { bold: true, sz: 10 }, fill: { fgColor: { rgb: CREAM } }, border: bd },
+      subn: { font: { bold: true, sz: 10 }, fill: { fgColor: { rgb: CREAM } }, border: bd, alignment: { horizontal: "right" } },
+      tot: { font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: NAVY } }, border: bd },
+      totn: { font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: NAVY } }, border: bd, alignment: { horizontal: "right" } },
+    };
+    const T = (v, s) => ({ v: v == null ? "" : String(v), t: "s", s: s || S.lbl });
+    const N = (v, s, z) => ({ v: v || 0, t: "n", z: z || "#,##0", s: s || S.num });
+    const F = (f, s, z) => ({ t: "n", f, z: z || "#,##0", s: s || S.num });
+    const A1 = (r, c) => XLSX.utils.encode_cell({ r, c });
+    const mkSheet = (rows, cols, merges) => {
+      const ws = {}; let maxC = 0;
+      rows.forEach((row, r) => { if (!row) return; row.forEach((cell, c) => {
+        if (cell == null || cell === "") return;
+        const o = typeof cell === "object" ? cell : typeof cell === "number" ? { v: cell, t: "n", z: "#,##0" } : { v: cell, t: "s" };
+        ws[A1(r, c)] = o; if (c > maxC) maxC = c;
+      }); });
+      ws["!ref"] = "A1:" + A1(Math.max(rows.length - 1, 0), Math.max(maxC, cols ? cols.length - 1 : 0));
+      if (cols) ws["!cols"] = cols;
+      if (merges) ws["!merges"] = merges.map((m) => XLSX.utils.decode_range(m));
+      return ws;
+    };
+    const wb = XLSX.utils.book_new();
+
+    /* ===== SAMPUL ===== */
+    const smp = [];
+    smp[4] = [null, T("PT PROPERTILINK MITRA BERSAMA", S.co)];
+    smp[5] = [null, T("Mitra Konstruksi, Properti & Legalitas Anda", S.tag)];
+    smp[6] = [null, T("Palangka Raya, Kalimantan Tengah  |  0812-3459-700  |  propertylink.id", S.tag)];
+    smp[9] = [null, T("RENCANA ANGGARAN BIAYA (RAB)", S.big)];
+    const info = [
+      ["Nama Proyek", proyek.nama || "-"], ["Pemilik Proyek", proyek.pemilik || "-"],
+      ["Alamat Lokasi", proyek.lokasi || "-"], ["Luas Bangunan", (proyek.luas || "-") + " m\u00b2"],
+      ["Kontraktor", "PT Propertilink Mitra Bersama"], ["Tanggal RAB", proyek.tanggal || "-"], ["Versi RAB", "v1.0"],
+    ];
+    info.forEach((kv, i) => { smp[14 + i] = [null, T(kv[0], S.lbl), T(":", S.lbl), T(kv[1], S.val)]; });
+    XLSX.utils.book_append_sheet(wb, mkSheet(smp,
+      [{ wch: 3 }, { wch: 18 }, { wch: 3 }, { wch: 42 }, { wch: 18 }],
+      ["B5:E5", "B6:E6", "B7:E7", "B10:E13"].concat(info.map((_, i) => "D" + (15 + i) + ":E" + (15 + i)))), "SAMPUL");
+
+    /* ===== Sheet RAB: seluruh pekerjaan dalam satu lembar ===== */
+    const refs = [];
+    const rab = [];
+    rab.push([T("PT PROPERTILINK MITRA BERSAMA", S.co)]);
+    rab.push([T("RENCANA ANGGARAN BIAYA (RAB) KONSTRUKSI", S.tag)]);
+    rab.push([]);
+    rab.push([T("Nama Proyek", S.lbl), null, T(proyek.nama || "-", S.val)]);
+    rab.push([T("Lokasi", S.lbl), null, T(proyek.lokasi || "-", S.val)]);
+    rab.push([]);
+    rab.push([T("No.", S.head), T("Uraian Pekerjaan", S.head), T("Satuan", S.head), T("Volume", S.head),
+      T("Harga Satuan (Rp)", S.head), T("Jumlah Harga (Rp)", S.head)]);
+    let noGlobal = 1;
+    const rabMerges = [];
+    for (const [kat, arr] of grup) {
+      const rSec = rab.length + 1;
+      rab.push([T(kat, S.sec), T(" ", S.sec), T(" ", S.sec), T(" ", S.sec), T(" ", S.sec), T(" ", S.sec)]);
+      rabMerges.push("A" + rSec + ":F" + rSec);
+      const firstItem = rab.length + 1;
+      for (const it of arr) {
+        const r = rab.length + 1;
+        rab.push([N(noGlobal++, S.ctr, "0"), T(it.uraian, S.cell), T(it.sat, S.ctr),
+          N(it.vol || 0, S.num, "#,##0.00"), N((it.bahan || 0) + (it.upah || 0)),
+          F("D" + r + "*E" + r)]);
+      }
+      const lastItem = rab.length;
+      const rTot = rab.length + 1;
+      rab.push([T("Subtotal " + kat, S.sub), T(" ", S.sub), T(" ", S.sub), T(" ", S.sub), T(" ", S.sub),
+        F("SUM(F" + firstItem + ":F" + lastItem + ")", S.subn)]);
+      rabMerges.push("A" + rTot + ":E" + rTot);
+      refs.push({ cell: "F" + rTot, kat });
+    }
+    XLSX.utils.book_append_sheet(wb, mkSheet(rab,
+      [{ wch: 5 }, { wch: 48 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 20 }], rabMerges), "RAB");
+
+    /* ===== REKAPITULASI (rumus antar-sheet) ===== */
+    const rk = [];
+    rk.push([T("PT PROPERTILINK MITRA BERSAMA", S.co)]);
+    rk.push([T("REKAPITULASI RENCANA ANGGARAN BIAYA (RAB)", S.tag)]);
+    rk.push([]);
+    rk.push([T("Nama Proyek   :   " + (proyek.nama || "-"), S.val)]);
+    rk.push([]);
+    rk.push([T("No.", S.head), T("Uraian Pekerjaan", S.head), T("Jumlah Harga (Rp)", S.head)]);
+    const romawi = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV"];
+    const rFirst = rk.length + 1;
+    refs.forEach((r, i) => {
+      rk.push([T(romawi[i] || String(i + 1), S.ctr), T(r.kat, S.cell), F("RAB!" + r.cell)]);
+    });
+    const rLast = rk.length;
+    const rJml = rk.length + 1;
+    rk.push([T("JUMLAH TOTAL PEKERJAAN", S.sub), T("", S.sub), F("SUM(C" + rFirst + ":C" + rLast + ")", S.subn)]);
+    const rOh = rk.length + 1;
+    rk.push([T("Overhead & Profit " + overhead + "%", S.cell), T("", S.cell), F("C" + rJml + "*" + (overhead / 100), S.num)]);
+    let rDpp = rOh;
+    let rPpn = null;
+    if (pakaiPpn) {
+      rPpn = rk.length + 1;
+      rk.push([T("PPN " + ppn + "%", S.cell), T("", S.cell), F("(C" + rJml + "+C" + rOh + ")*" + (ppn / 100), S.num)]);
+    }
+    const rGT = rk.length + 1;
+    const gtF = "C" + rJml + "+C" + rOh + (rPpn ? "+C" + rPpn : "") + (bulat > 0 ? "+" + tot.pembulatan : "");
+    if (bulat > 0) rk.push([T("Pembulatan", S.cell), T("", S.cell), N(tot.pembulatan)]);
+    const rGT2 = rk.length + 1;
+    rk.push([T("TOTAL RAB (GRAND TOTAL)", S.tot), T("", S.tot),
+      F("C" + rJml + "+C" + rOh + (rPpn ? "+C" + rPpn : "") + (bulat > 0 ? "+C" + (rGT2 - 1) : ""), S.totn)]);
+    rk.push([]);
+    rk.push([T("Terbilang   :   " + terbilangRp(tot.grand), S.tag)]);
+    if (proyek.luas > 0) rk.push([T("Biaya per m\u00b2   :   " + rp(tot.grand / proyek.luas), S.tag)]);
+    const wsRk = mkSheet(rk, [{ wch: 6 }, { wch: 44 }, { wch: 22 }],
+      ["A" + rJml + ":B" + rJml, "A" + rGT2 + ":B" + rGT2]);
+    XLSX.utils.book_append_sheet(wb, wsRk, "REKAPITULASI");
+    wb.SheetNames.splice(wb.SheetNames.indexOf("REKAPITULASI"), 1);
+    wb.SheetNames.splice(1, 0, "REKAPITULASI");
+
+    /* ===== Sheet pendukung ===== */
+    const plain = (title, header, dataRows, cols, footRows) => {
+      const rows = [[T(title, S.co)], []];
+      rows.push(header.map((h) => T(h, S.head)));
+      for (const dr of dataRows) rows.push(dr.map((c, i) => (typeof c === "number" ? N(c) : T(c, S.cell))));
+      if (footRows) for (const fr of footRows) rows.push(fr.map((c) => (typeof c === "number" ? N(c, S.subn) : T(c, S.sub))));
+      return mkSheet(rows, cols);
+    };
+    XLSX.utils.book_append_sheet(wb, plain("DAFTAR KEBUTUHAN BAHAN (waste " + waste + "%)",
+      ["Material", "Satuan", "Kebutuhan Bersih", "+ Waste", "Jumlah Beli", "Ket.", "Harga Satuan", "Jumlah"],
+      bahanFinal.map((r) => [r.nama, r.sat, r.qty == null ? "" : Math.round(r.qty * 100) / 100, r.w == null ? "" : Math.round(r.w * 100) / 100, r.beli || 0, r.custom ? "tambahan" : r.manual ? "manual" : "otomatis", hargaBahan[r.nama] || 0, (r.beli || 0) * (hargaBahan[r.nama] || 0)]),
+      [{ wch: 36 }, { wch: 7 }, { wch: 14 }, { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 13 }, { wch: 15 }],
+      [["TOTAL BELANJA MATERIAL", "", "", "", "", "", "", totalBelanja]]), "KEBUTUHAN BAHAN");
+    XLSX.utils.book_append_sheet(wb, plain("CATATAN BELANJA HARIAN",
+      ["Tanggal", "Material", "Sat.", "Qty", "Harga Satuan", "Jumlah", "Toko/Ket."],
+      belanjaUrut.map((b) => [b.tgl, b.nama, b.sat, b.qty || 0, b.harga || 0, (b.qty || 0) * (b.harga || 0), b.ket]),
+      [{ wch: 12 }, { wch: 34 }, { wch: 6 }, { wch: 8 }, { wch: 14 }, { wch: 15 }, { wch: 24 }],
+      [["TOTAL REALISASI", "", "", "", "", totalRealisasi, ""], ["ANGGARAN MATERIAL", "", "", "", "", totalBelanja, ""], ["SISA ANGGARAN", "", "", "", "", totalBelanja - totalRealisasi, ""]]), "BELANJA HARIAN");
+    XLSX.utils.book_append_sheet(wb, plain("KASBON / PEMBAYARAN UPAH TUKANG",
+      ["Tanggal", "Minggu (Senin)", "Nama Tukang", "Jumlah", "Keterangan"],
+      kasbonUrut.map((b) => [b.tgl, seninMinggu(b.tgl), b.nama, b.jumlah || 0, b.ket]),
+      [{ wch: 12 }, { wch: 14 }, { wch: 26 }, { wch: 15 }, { wch: 30 }],
+      [["TOTAL TERBAYAR", "", "", totalKasbon, ""], ["ANGGARAN UPAH (RAB)", "", "", tot.upah, ""], ["SISA UPAH", "", "", tot.upah - totalKasbon, ""]]), "KASBON TUKANG");
+    XLSX.utils.book_append_sheet(wb, plain("DAFTAR HARGA SATUAN \u2014 BAHAN & UPAH BORONGAN",
+      ["Kategori", "Uraian Pekerjaan", "Sat.", "Harga Bahan", "Upah Borongan", "Harga Satuan"],
+      db.map((d) => [d.kat, d.uraian, d.sat, d.bahan, d.upah, d.bahan + d.upah]),
+      [{ wch: 26 }, { wch: 48 }, { wch: 6 }, { wch: 13 }, { wch: 15 }, { wch: 14 }], null), "DAFTAR HARGA");
+
+    XLSX.writeFile(wb, `RAB - ${proyek.nama || "Proyek"}.xlsx`);
+  };
+
+  const simpanProyek = () => {
+    const data = {
+      versi: 1, app: "RAB Propertylink",
+      proyek, items, db, hargaBahan, ubahBahan, bahanTambahan,
+      overhead, ppn, pakaiPpn, bulat, waste, luasAcuan, belanja, kasbon,
+    };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+    a.download = `Proyek RAB - ${proyek.nama || "Tanpa Nama"}.rab.json`;
+    a.click();
+  };
+
+  const terapkanData = (d) => {
+    setProyek(d.proyek || proyek);
+        setItems(d.items);
+        if (Array.isArray(d.db) && d.db.length) setDb(d.db);
+        if (d.hargaBahan) setHargaBahan(d.hargaBahan);
+        setUbahBahan(d.ubahBahan || {});
+        setBahanTambahan(d.bahanTambahan || []);
+        if (d.overhead != null) setOverhead(d.overhead);
+        if (d.ppn != null) setPpn(d.ppn);
+        if (d.pakaiPpn != null) setPakaiPpn(d.pakaiPpn);
+        if (d.bulat != null) setBulat(d.bulat);
+        if (d.waste != null) setWaste(d.waste);
+        if (d.luasAcuan != null) setLuasAcuan(d.luasAcuan);
+    setBelanja(Array.isArray(d.belanja) ? d.belanja : []);
+    setKasbon(Array.isArray(d.kasbon) ? d.kasbon : []);
+    const maxId = Math.max(100, ...d.items.map((x) => x.id || 0),
+      ...(d.bahanTambahan || []).map((x) => x.id || 0),
+      ...(d.belanja || []).map((x) => x.id || 0),
+      ...(d.kasbon || []).map((x) => x.id || 0));
+    while (newId() < maxId) {}
+  };
+
+  const bukaProyek = (file) => {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const d = JSON.parse(rd.result);
+        if (!d || d.app !== "RAB Propertylink" || !Array.isArray(d.items)) throw new Error("format");
+        terapkanData(d);
+      } catch {
+        alert("File tidak dikenali. Pilih file proyek berakhiran .rab.json hasil tombol Simpan.");
+      }
+    };
+    rd.readAsText(file);
+  };
+
+  /* ===== Simpan otomatis (aktif hanya bila dibuka sebagai file HTML mandiri) ===== */
+  const store = typeof window !== "undefined" ? window.__rabStore : null;
+  const [autoMuat, setAutoMuat] = useState(false);
+  useEffect(() => {
+    if (store && !autoMuat) {
+      const d = store.load();
+      if (d && d.app === "RAB Propertylink" && Array.isArray(d.items)) terapkanData(d);
+      setAutoMuat(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!store || !autoMuat) return;
+    const t = setTimeout(() => {
+      store.save({ versi: 1, app: "RAB Propertylink", proyek, items, db, hargaBahan, ubahBahan, bahanTambahan, overhead, ppn, pakaiPpn, bulat, waste, luasAcuan, belanja, kasbon });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [proyek, items, db, hargaBahan, ubahBahan, bahanTambahan, overhead, ppn, pakaiPpn, bulat, waste, luasAcuan, belanja, kasbon, autoMuat]);
+
+  const mulaiBaru = () => {
+    if (!window.confirm("Mulai proyek baru? Seluruh isian saat ini akan dihapus. Pastikan sudah klik Simpan bila ingin menyimpan proyek lama.")) return;
+    if (store) store.clear();
+    window.location.reload();
+  };
+
+  const exportCSV = () => {
+    const rows = [
+      ["No", "Kategori", "Uraian Pekerjaan", "Volume", "Satuan", "Harga Bahan/sat", "Upah Borongan/sat", "Jumlah Bahan", "Jumlah Upah", "Total"],
+    ];
+    let no = 1;
+    for (const [kat, arr] of grup)
+      for (const it of arr)
+        rows.push([no++, kat, it.uraian, it.vol, it.sat, it.bahan, it.upah,
+          it.vol * it.bahan, it.vol * it.upah, it.vol * (it.bahan + it.upah)]);
+    rows.push([], ["", "", "Subtotal Bahan", "", "", "", "", tot.bahan], ["", "", "Subtotal Upah Borongan", "", "", "", "", "", tot.upah],
+      ["", "", `Overhead & Profit ${overhead}%`, "", "", "", "", "", "", tot.oh],
+      pakaiPpn ? ["", "", `PPN ${ppn}%`, "", "", "", "", "", "", tot.pjk] : [],
+      ["", "", "GRAND TOTAL", "", "", "", "", "", "", tot.grand]);
+    const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `RAB - ${proyek.nama || "Proyek"}.csv`;
+    a.click();
+  };
+
+  const inp = "w-full bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#C99A44] rounded px-1 py-0.5";
+  const inpNum = inp + " text-right font-mono tabular-nums";
+
+  return (
+    <div className="min-h-screen" style={{ background: "#F7F4ED", color: "#20262E", fontFamily: "'Archivo', system-ui, sans-serif" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        .print-only { display: none; }
+        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+        input[type=number] { -moz-appearance: textfield; }
+        html, body { overflow-x: hidden; }
+        @media (max-width: 640px) {
+          main { padding-bottom: 90px; }
+          input, select { font-size: 16px !important; } /* cegah zoom otomatis iOS saat ketik */
+        }
+        @media print {
+          .no-print { display: none !important; }
+          .print-full { width: 100% !important; }
+          body, .min-h-screen { background: white !important; }
+          .print-shadow { box-shadow: none !important; border: 1px solid #ccc; }
+          @page { size: A4 landscape; margin: 10mm; }
+          .overflow-x-auto { overflow: visible !important; }
+          table { min-width: 0 !important; width: 100% !important; }
+          th, td { font-size: 9.5px !important; padding: 2px 4px !important; }
+          input { display: none !important; }
+          .print-only { display: inline !important; white-space: normal; word-break: break-word; }
+          select, input {
+            -webkit-appearance: none !important;
+            appearance: none !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+          }
+          select::-ms-expand { display: none; }
+          input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+        }
+      `}</style>
+
+      {/* ===== KOP ===== */}
+      <header className="border-b-2" style={{ borderColor: "#C99A44", background: "#1B3A5C" }}>
+        <div className="max-w-[1200px] mx-auto px-5 py-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="text-2xl font-extrabold tracking-tight" style={{ fontStretch: "80%" }}>
+              <span className="text-white">Property</span><span style={{ color: "#C99A44" }}>link</span>
+              <span className="text-white/60 font-semibold text-base ml-3">RAB &amp; Upah Borongan</span>
+            </div>
+            <div className="text-[11px] tracking-widest uppercase text-white/50 mt-0.5">
+              PT Propertilink Mitra Bersama — Mitra Konstruksi, Properti &amp; Legalitas Anda
+            </div>
+          </div>
+          <div className="flex gap-2 no-print">
+            {[["rab", "Lembar RAB"], ["upah", "Daftar Upah Borongan"], ["bahan", "Kebutuhan Bahan"], ["belanja", "Belanja Harian"], ["kasbon", "Kasbon Tukang"]].map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)}
+                className="px-4 py-1.5 rounded-full text-sm font-semibold transition"
+                style={tab === k
+                  ? { background: "#C99A44", color: "#1B3A5C" }
+                  : { background: "rgba(255,255,255,.08)", color: "#fff" }}>
+                {l}
+              </button>
+            ))}
+            {store && (
+              <span className="self-center text-[10px] px-2 py-0.5 rounded-full" style={{ background: "rgba(46,125,79,.25)", color: "#9FDCB4" }}>✓ tersimpan otomatis</span>
+            )}
+            <button onClick={mulaiBaru} className="px-3 py-1.5 rounded-full text-sm font-semibold border border-white/30 text-white hover:bg-white/10">Baru</button>
+            <button onClick={simpanProyek} className="px-4 py-1.5 rounded-full text-sm font-semibold" style={{ background: "#2E7D4F", color: "#fff" }}>Simpan</button>
+            <label className="px-4 py-1.5 rounded-full text-sm font-semibold border border-white/30 text-white hover:bg-white/10 cursor-pointer">
+              Buka
+              <input type="file" accept=".json,application/json" className="hidden"
+                onChange={(e) => { const f = e.target.files && e.target.files[0]; if (f) bukaProyek(f); e.target.value = ""; }} />
+            </label>
+            <button onClick={() => window.print()} className="px-4 py-1.5 rounded-full text-sm font-semibold border border-white/30 text-white hover:bg-white/10">Cetak</button>
+            <button onClick={exportExcel} className="px-4 py-1.5 rounded-full text-sm font-semibold" style={{ background: "#C99A44", color: "#1B3A5C" }}>Excel</button>
+            <button onClick={exportCSV} className="px-4 py-1.5 rounded-full text-sm font-semibold border border-white/30 text-white hover:bg-white/10">CSV</button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-[1200px] mx-auto px-5 py-6">
+        {/* ===== INFO PROYEK ===== */}
+        <section className="bg-white rounded-xl print-shadow shadow-sm p-4 mb-5 grid md:grid-cols-5 gap-3 text-sm">
+          {[
+            ["Nama Proyek", "nama", "text", "md:col-span-2"],
+            ["Pemilik", "pemilik", "text", ""],
+            ["Lokasi", "lokasi", "text", ""],
+          ].map(([label, key, type, span]) => (
+            <label key={key} className={span}>
+              <span className="block text-[10px] uppercase tracking-widest font-bold" style={{ color: "#7C8A96" }}>{label}</span>
+              <input type={type} value={proyek[key]} onChange={(e) => setProyek({ ...proyek, [key]: e.target.value })}
+                className="w-full border-b outline-none py-1 focus:border-[#C99A44]" style={{ borderColor: "#D8E2EA" }} />
+              <span className="print-only">{proyek[key]}</span>
+            </label>
+          ))}
+          <div className="grid grid-cols-2 gap-3">
+            <label>
+              <span className="block text-[10px] uppercase tracking-widest font-bold" style={{ color: "#7C8A96" }}>Luas (m²)</span>
+              <input type="number" value={nv(proyek.luas)} onChange={(e) => setProyek({ ...proyek, luas: +e.target.value })}
+                className="w-full border-b outline-none py-1 font-mono focus:border-[#C99A44]" style={{ borderColor: "#D8E2EA" }} />
+              <span className="print-only font-mono">{num(proyek.luas)}</span>
+            </label>
+            <label>
+              <span className="block text-[10px] uppercase tracking-widest font-bold" style={{ color: "#7C8A96" }}>Tanggal</span>
+              <input type="date" value={proyek.tanggal} onChange={(e) => setProyek({ ...proyek, tanggal: e.target.value })}
+                className="w-full border-b outline-none py-1 focus:border-[#C99A44]" style={{ borderColor: "#D8E2EA" }} />
+              <span className="print-only">{proyek.tanggal}</span>
+            </label>
+          </div>
+        </section>
+
+        {tab === "rab" ? (
+          <div className="flex flex-col lg:flex-row gap-5 items-start">
+            {/* ===== TABEL RAB ===== */}
+            <section className="flex-1 w-full print-full">
+              {/* banner skala cepat saat luas berubah */}
+              {perluSkala && (
+                <div className="no-print rounded-xl px-4 py-3 mb-3 flex flex-wrap items-center justify-between gap-3 border"
+                  style={{ background: "#FFF8EC", borderColor: "#C99A44" }}>
+                  <div className="text-[13px]" style={{ color: "#20262E" }}>
+                    <b>Luas bangunan berubah: {num(luasAcuan)} → {num(proyek.luas)} m²</b> (rasio ×{rasioLuas.toFixed(2)}).
+                    <span style={{ color: "#7C8A96" }}> Kalikan semua volume pekerjaan dengan rasio ini untuk estimasi kasar? Item lumpsum tidak ikut; satuan unit/titik dibulatkan. Volume tetap perlu dicek ulang terhadap denah.</span>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button onClick={skalakanVolume} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: "#1B3A5C" }}>
+                      Kalikan volume ×{rasioLuas.toFixed(2)}
+                    </button>
+                    <button onClick={abaikanSkala} className="px-3 py-1.5 rounded-lg text-xs font-bold border" style={{ borderColor: "#7C8A96", color: "#7C8A96" }}>
+                      Abaikan
+                    </button>
+                  </div>
+                </div>
+              )}
+              {/* toolbar tambah */}
+              <div className="flex flex-wrap gap-2 mb-3 no-print">
+                <select value={pilihDb} onChange={(e) => setPilihDb(e.target.value)}
+                  className="flex-1 min-w-[260px] bg-white border rounded-lg px-3 py-2 text-sm" style={{ borderColor: "#D8E2EA" }}>
+                  <option value="">+ Pilih pekerjaan dari daftar harga…</option>
+                  {KATEGORI.map((k) => (
+                    <optgroup key={k} label={k}>
+                      {db.filter((d) => d.kat === k).map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.uraian} — bahan {rp(d.bahan)} + upah {rp(d.upah)} /{d.sat}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <button onClick={tambahDariDb} disabled={!pilihDb}
+                  className="px-4 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-40" style={{ background: "#1B3A5C" }}>
+                  Tambah
+                </button>
+                <span className="flex items-stretch rounded-lg overflow-hidden border" style={{ borderColor: "#1B3A5C" }}>
+                  <select value={katBaru} onChange={(e) => setKatBaru(e.target.value)}
+                    className="bg-white px-2 text-[12px] max-w-[170px]" style={{ color: "#1B3A5C" }}>
+                    {KATEGORI.map((k) => <option key={k}>{k}</option>)}
+                  </select>
+                  <button onClick={() => tambahKosong(katBaru)}
+                    className="px-3 py-2 text-sm font-bold" style={{ background: "#fff", color: "#1B3A5C", borderLeft: "1px solid #D8E2EA" }}>
+                    + Item kosong
+                  </button>
+                </span>
+              </div>
+
+              {grup.length === 0 && (
+                <div className="bg-white rounded-xl p-10 text-center text-sm" style={{ color: "#7C8A96" }}>
+                  Belum ada item pekerjaan. Pilih dari daftar harga di atas untuk mulai menyusun RAB.
+                </div>
+              )}
+
+              {grup.map(([kat, arr]) => {
+                const sb = arr.reduce((s, it) => s + it.vol * it.bahan, 0);
+                const su = arr.reduce((s, it) => s + it.vol * it.upah, 0);
+                return (
+                  <div key={kat} className="bg-white rounded-xl print-shadow shadow-sm mb-4 overflow-hidden">
+                    <div className="px-4 py-2 flex justify-between items-center" style={{ background: "#1B3A5C" }}>
+                      <h2 className="text-sm font-bold text-white tracking-wide">{kat}</h2>
+                      <span className="font-mono text-xs" style={{ color: "#C99A44" }}>{rp(sb + su)}</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-[13px]" style={{ minWidth: 780 }}>
+                        <thead>
+                          <tr className="text-[10px] uppercase tracking-wider" style={{ color: "#7C8A96", background: "#F7F4ED" }}>
+                            <th className="text-left px-3 py-2 min-w-[200px]">Uraian Pekerjaan</th>
+                            <th className="text-right px-2 py-2 w-20">Vol.</th>
+                            <th className="text-left px-1 py-2 w-14">Sat.</th>
+                            <th className="text-right px-2 py-2 w-28">Bahan /sat</th>
+                            <th className="text-right px-2 py-2 w-28" style={{ color: "#C99A44" }}>Upah Borongan /sat</th>
+                            <th className="text-right px-2 py-2 w-28">Jml Bahan</th>
+                            <th className="text-right px-2 py-2 w-28">Jml Upah</th>
+                            <th className="text-right px-3 py-2 w-32">Total</th>
+                            <th className="w-8 no-print"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {arr.map((it) => (
+                            <tr key={it.id} className="border-t" style={{ borderColor: "#EDE9DB" }}>
+                              <td className="px-3 py-1.5">
+                                <input className={inp} value={it.uraian} placeholder="Ketik uraian pekerjaan…" onChange={(e) => setItem(it.id, "uraian", e.target.value)} /><span className="print-only">{it.uraian}</span>
+                              </td>
+                              <td className="px-2 py-1.5">
+                                <input type="number" className={inpNum} value={nv(it.vol)} min="0" step="0.01"
+                                  onChange={(e) => setItem(it.id, "vol", +e.target.value)} /><span className="print-only font-mono">{num(it.vol)}</span>
+                              </td>
+                              <td className="px-1 py-1.5">
+                                <select className="bg-transparent text-[12px]" value={it.sat}
+                                  onChange={(e) => setItem(it.id, "sat", e.target.value)}>
+                                  {SATUAN.map((s) => <option key={s}>{s}</option>)}
+                                </select>
+                              </td>
+                              <td className="px-2 py-1.5">
+                                <input type="number" className={inpNum} value={nv(it.bahan)} min="0" step="1000"
+                                  onChange={(e) => setItem(it.id, "bahan", +e.target.value)} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(it.bahan || 0)}</span>
+                              </td>
+                              <td className="px-2 py-1.5" style={{ background: "#FFF8EC" }}>
+                                <input type="number" className={inpNum} value={nv(it.upah)} min="0" step="1000"
+                                  onChange={(e) => setItem(it.id, "upah", +e.target.value)} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(it.upah || 0)}</span>
+                              </td>
+                              <td className="px-2 py-1.5 text-right font-mono tabular-nums" style={{ color: "#3A4452" }}>{num(it.vol * it.bahan)}</td>
+                              <td className="px-2 py-1.5 text-right font-mono tabular-nums" style={{ color: "#3A4452" }}>{num(it.vol * it.upah)}</td>
+                              <td className="px-3 py-1.5 text-right font-mono tabular-nums font-semibold">{num(it.vol * (it.bahan + it.upah))}</td>
+                              <td className="text-center no-print">
+                                <button onClick={() => hapus(it.id)} title="Hapus" className="text-xs px-1.5 rounded hover:bg-red-50" style={{ color: "#c0392b" }}>✕</button>
+                              </td>
+                            </tr>
+                          ))}
+                          <tr className="no-print">
+                            <td colSpan={9} className="px-3 py-1">
+                              <button onClick={() => tambahKosong(kat)}
+                                className="text-[12px] font-semibold px-2 py-0.5 rounded hover:bg-[#F7F4ED]" style={{ color: "#C99A44" }}>
+                                + Tambah item di kategori ini
+                              </button>
+                            </td>
+                          </tr>
+                          <tr className="border-t text-[12px] font-semibold" style={{ borderColor: "#D8E2EA", background: "#F7F4ED" }}>
+                            <td className="px-3 py-1.5" colSpan={5}>Subtotal {kat}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{num(sb)}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{num(su)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{num(sb + su)}</td>
+                            <td className="no-print"></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+
+            {/* ===== REKAP ===== */}
+            <aside className="w-full lg:w-[320px] lg:sticky lg:top-4 shrink-0">
+              <div className="bg-white rounded-xl print-shadow shadow-sm overflow-hidden">
+                <div className="px-4 py-3" style={{ background: "#142C46" }}>
+                  <div className="text-[10px] uppercase tracking-widest" style={{ color: "#C99A44" }}>Rekapitulasi</div>
+                  <div className="text-white font-bold text-sm truncate">{proyek.nama || "—"}</div>
+                </div>
+                <div className="p-4 text-sm space-y-2">
+                  {/* rekap per kategori */}
+                  {grup.length > 0 && (
+                    <div className="space-y-1 pb-2 border-b" style={{ borderColor: "#EDE9DB" }}>
+                      {grup.map(([kat, arr]) => {
+                        const t = arr.reduce((s, it) => s + it.vol * (it.bahan + it.upah), 0);
+                        const pct = tot.sub ? (t / tot.sub) * 100 : 0;
+                        return (
+                          <div key={kat} className="text-[11px]">
+                            <div className="flex justify-between gap-2">
+                              <span className="truncate" style={{ color: "#3A4452" }}>{kat}</span>
+                              <span className="font-mono tabular-nums shrink-0">{rp(t)}</span>
+                            </div>
+                            <div className="h-1 rounded-full mt-0.5" style={{ background: "#F1EDE0" }}>
+                              <div className="h-1 rounded-full" style={{ width: `${pct}%`, background: "#1B3A5C" }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {/* bar bahan vs upah */}
+                  <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "#EDE9DB" }}>
+                    <div style={{ width: `${tot.sub ? (tot.bahan / tot.sub) * 100 : 0}%`, background: "#1B3A5C" }} />
+                    <div style={{ width: `${tot.sub ? (tot.upah / tot.sub) * 100 : 0}%`, background: "#C99A44" }} />
+                  </div>
+                  <div className="flex justify-between text-xs" style={{ color: "#7C8A96" }}>
+                    <span>■ Bahan {tot.sub ? Math.round((tot.bahan / tot.sub) * 100) : 0}%</span>
+                    <span style={{ color: "#C99A44" }}>■ Upah {tot.sub ? Math.round((tot.upah / tot.sub) * 100) : 0}%</span>
+                  </div>
+
+                  <Row l="Total Bahan" v={rp(tot.bahan)} />
+                  <Row l="Total Upah Borongan" v={rp(tot.upah)} gold />
+                  <Row l="Subtotal Pekerjaan" v={rp(tot.sub)} strong line />
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <label className="text-xs" style={{ color: "#3A4452" }}>Overhead &amp; profit</label>
+                    <span className="flex items-center gap-1">
+                      <input type="number" value={nv(overhead)} min="0" max="50"
+                        onChange={(e) => setOverhead(+e.target.value)}
+                        className="w-14 text-right font-mono border rounded px-1 py-0.5 no-print" style={{ borderColor: "#D8E2EA" }} />
+                      <span className="text-xs">%</span>
+                    </span>
+                  </div>
+                  <Row l={`Overhead & Profit ${overhead}%`} v={rp(tot.oh)} />
+
+                  <div className="flex items-center justify-between gap-2 pt-1 no-print">
+                    <label className="text-xs flex items-center gap-1.5" style={{ color: "#3A4452" }}>
+                      <input type="checkbox" checked={pakaiPpn} onChange={(e) => setPakaiPpn(e.target.checked)} accentColor="#1B3A5C" />
+                      PPN
+                    </label>
+                    <span className="flex items-center gap-1">
+                      <input type="number" value={nv(ppn)} min="0" max="20" disabled={!pakaiPpn}
+                        onChange={(e) => setPpn(+e.target.value)}
+                        className="w-14 text-right font-mono border rounded px-1 py-0.5 disabled:opacity-40" style={{ borderColor: "#D8E2EA" }} />
+                      <span className="text-xs">%</span>
+                    </span>
+                  </div>
+                  {pakaiPpn && <Row l={`PPN ${ppn}%`} v={rp(tot.pjk)} />}
+
+                  <div className="flex items-center justify-between gap-2 no-print">
+                    <label className="text-xs" style={{ color: "#3A4452" }}>Pembulatan ke</label>
+                    <select value={bulat} onChange={(e) => setBulat(+e.target.value)}
+                      className="text-xs border rounded px-1.5 py-1 font-mono" style={{ borderColor: "#D8E2EA" }}>
+                      <option value={0}>tanpa pembulatan</option>
+                      <option value={10000}>Rp 10 ribu</option>
+                      <option value={100000}>Rp 100 ribu</option>
+                      <option value={1000000}>Rp 1 juta</option>
+                    </select>
+                  </div>
+                  {bulat > 0 && <Row l="Pembulatan" v={rp(tot.pembulatan)} />}
+
+                  <div className="rounded-lg px-3 py-3 mt-2" style={{ background: "#1B3A5C" }}>
+                    <div className="text-[10px] uppercase tracking-widest" style={{ color: "#C99A44" }}>Grand Total</div>
+                    <div className="font-mono font-bold text-xl text-white tabular-nums">{rp(tot.grand)}</div>
+                    <div className="text-[11px] italic mt-1 leading-snug" style={{ color: "#C8D6E2" }}>{terbilangRp(tot.grand)}</div>
+                  </div>
+
+                  {proyek.luas > 0 && (
+                    <Row l={`Biaya per m² (${num(proyek.luas)} m²)`} v={rp(tot.grand / proyek.luas)} line />
+                  )}
+                  <p className="text-[10px] leading-snug pt-1" style={{ color: "#9FACB8" }}>
+                    Harga bahan &amp; upah borongan dikalibrasi dengan kisaran pasar wilayah Kota Palangka Raya
+                    (survei Juli 2026, sudah memperhitungkan faktor logistik luar Jawa). Tetap verifikasi dengan
+                    harga toko bangunan &amp; kesepakatan tukang setempat — semua angka dapat diedit langsung.
+                  </p>
+                </div>
+              </div>
+            </aside>
+          </div>
+        ) : tab === "kasbon" ? (
+          /* ===== TAB KASBON TUKANG ===== */
+          <section className="bg-white rounded-xl print-shadow shadow-sm overflow-hidden">
+            <div className="px-4 py-3 flex flex-wrap justify-between items-center gap-3" style={{ background: "#1B3A5C" }}>
+              <h2 className="text-sm font-bold text-white">Kasbon / Pembayaran Upah Tukang Mingguan</h2>
+              <button onClick={exportKasbonCSV} className="px-3 py-1 rounded-full text-xs font-semibold border border-white/30 text-white hover:bg-white/10 no-print">CSV Kasbon</button>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3 p-4 border-b" style={{ borderColor: "#EDE9DB" }}>
+              <div className="rounded-lg p-3" style={{ background: "#F7F4ED" }}>
+                <div className="text-[10px] uppercase tracking-widest" style={{ color: "#7C8A96" }}>Anggaran Upah Borongan (RAB)</div>
+                <div className="font-mono font-bold text-lg" style={{ color: "#1B3A5C" }}>{rp(tot.upah)}</div>
+              </div>
+              <div className="rounded-lg p-3" style={{ background: "#FFF8EC" }}>
+                <div className="text-[10px] uppercase tracking-widest" style={{ color: "#8A6A1F" }}>Kasbon/Terbayar ({kasbon.length} catatan)</div>
+                <div className="font-mono font-bold text-lg" style={{ color: "#C99A44" }}>{rp(totalKasbon)}</div>
+              </div>
+              <div className="rounded-lg p-3" style={{ background: tot.upah - totalKasbon >= 0 ? "#EAF3EC" : "#FDECEA" }}>
+                <div className="text-[10px] uppercase tracking-widest" style={{ color: tot.upah - totalKasbon >= 0 ? "#2E7D4F" : "#c0392b" }}>
+                  {tot.upah - totalKasbon >= 0 ? "Sisa Upah Belum Dibayar" : "Melebihi Anggaran Upah"}
+                </div>
+                <div className="font-mono font-bold text-lg" style={{ color: tot.upah - totalKasbon >= 0 ? "#2E7D4F" : "#c0392b" }}>{rp(Math.abs(tot.upah - totalKasbon))}</div>
+                <div className="h-1.5 rounded-full mt-1.5" style={{ background: "#E3DED0" }}>
+                  <div className="h-1.5 rounded-full" style={{ width: `${tot.upah > 0 ? Math.min(100, (totalKasbon / tot.upah) * 100) : 0}%`, background: totalKasbon > tot.upah ? "#c0392b" : "#2E7D4F" }} />
+                </div>
+              </div>
+            </div>
+            {kasbonPerTukang.length > 0 && (
+              <div className="px-4 py-2 flex flex-wrap gap-2 border-b" style={{ borderColor: "#EDE9DB" }}>
+                {kasbonPerTukang.map(([nm, jm]) => (
+                  <span key={nm} className="text-[11px] px-2 py-1 rounded-full" style={{ background: "#F7F4ED", color: "#1B3A5C" }}>
+                    <b>{nm}</b>: <span className="font-mono">{rp(jm)}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]" style={{ minWidth: 780 }}>
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider" style={{ color: "#7C8A96", background: "#F7F4ED" }}>
+                    <th className="text-left px-3 py-2 w-32">Tanggal</th>
+                    <th className="text-left px-3 py-2 min-w-[160px]">Nama Tukang/Mandor</th>
+                    <th className="text-right px-3 py-2 w-36">Jumlah (Rp)</th>
+                    <th className="text-left px-3 py-2 min-w-[160px]">Keterangan (mis. progres/minggu ke-)</th>
+                    <th className="w-8 no-print"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {kasbonUrut.map((b, i) => {
+                    const mgg = seninMinggu(b.tgl);
+                    const nextMgg = seninMinggu(kasbonUrut[i + 1]?.tgl || "");
+                    const subMgg = kasbonUrut.filter((x) => seninMinggu(x.tgl) === mgg).reduce((s, x) => s + (x.jumlah || 0), 0);
+                    return (
+                      <React.Fragment key={b.id}>
+                        <tr className="border-t" style={{ borderColor: "#F7F4ED" }}>
+                          <td className="px-3 py-1.5"><input type="date" value={b.tgl} onChange={(e) => setKasbonRow(b.id, "tgl", e.target.value)} className="bg-transparent text-[12px]" /><span className="print-only">{b.tgl}</span></td>
+                          <td className="px-3 py-1.5"><input className={inp} list="daftar-tukang" placeholder="Nama tukang…" value={b.nama} onChange={(e) => setKasbonRow(b.id, "nama", e.target.value)} /><span className="print-only">{b.nama}</span></td>
+                          <td className="px-3 py-1.5"><input type="number" min="0" step="10000" className={inpNum} value={nv(b.jumlah)} onChange={(e) => setKasbonRow(b.id, "jumlah", +e.target.value)} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(b.jumlah || 0)}</span></td>
+                          <td className="px-3 py-1.5"><input className={inp} placeholder="mis. kasbon minggu 2 / bayar progres pondasi" value={b.ket} onChange={(e) => setKasbonRow(b.id, "ket", e.target.value)} /><span className="print-only">{b.ket}</span></td>
+                          <td className="text-center no-print"><button onClick={() => hapusKasbon(b.id)} className="text-xs px-1.5 rounded hover:bg-red-50" style={{ color: "#c0392b" }}>✕</button></td>
+                        </tr>
+                        {mgg !== nextMgg && (
+                          <tr className="text-[11px]" style={{ background: "#FBFAF5" }}>
+                            <td colSpan={2} className="px-3 py-1 text-right font-semibold" style={{ color: "#7C8A96" }}>Subtotal minggu mulai Senin {mgg || "?"}</td>
+                            <td className="px-3 py-1 text-right font-mono font-bold" style={{ color: "#1B3A5C" }}>{new Intl.NumberFormat("id-ID").format(subMgg)}</td>
+                            <td colSpan={2}></td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                  <tr className="no-print">
+                    <td colSpan={5} className="px-3 py-2">
+                      <button onClick={tambahKasbon} className="text-[12px] font-semibold px-2 py-1 rounded hover:bg-[#F7F4ED]" style={{ color: "#C99A44" }}>+ Catat kasbon/pembayaran baru</button>
+                    </td>
+                  </tr>
+                  <tr className="border-t font-bold" style={{ borderColor: "#D8E2EA", background: "#F7F4ED" }}>
+                    <td colSpan={2} className="px-3 py-2">Total Kasbon/Terbayar</td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums" style={{ color: "#1B3A5C" }}>{rp(totalKasbon)}</td>
+                    <td colSpan={2}></td>
+                  </tr>
+                </tbody>
+              </table>
+              <datalist id="daftar-tukang">
+                {kasbonPerTukang.map(([nm]) => <option key={nm} value={nm} />)}
+              </datalist>
+              <p className="text-[11px] px-4 py-3 leading-snug" style={{ color: "#9FACB8" }}>
+                Catat setiap kasbon atau pembayaran upah di sini — subtotal per minggu (Senin–Minggu) terhitung otomatis,
+                dan rekap per tukang tampil di atas tabel. Ringkasan membandingkan total terbayar dengan anggaran upah borongan dari RAB,
+                sehingga sisa upah yang belum dibayarkan selalu terlihat.
+              </p>
+            </div>
+          </section>
+        ) : tab === "belanja" ? (
+          /* ===== TAB BELANJA HARIAN ===== */
+          <section className="bg-white rounded-xl print-shadow shadow-sm overflow-hidden">
+            <div className="px-4 py-3 flex flex-wrap justify-between items-center gap-3" style={{ background: "#1B3A5C" }}>
+              <h2 className="text-sm font-bold text-white">Catatan Pengeluaran Harian — Pembelian Bahan</h2>
+              <button onClick={exportBelanjaCSV} className="px-3 py-1 rounded-full text-xs font-semibold border border-white/30 text-white hover:bg-white/10 no-print">CSV Belanja</button>
+            </div>
+            {/* ringkasan anggaran vs realisasi */}
+            <div className="grid sm:grid-cols-3 gap-3 p-4 border-b" style={{ borderColor: "#EDE9DB" }}>
+              <div className="rounded-lg p-3" style={{ background: "#F7F4ED" }}>
+                <div className="text-[10px] uppercase tracking-widest" style={{ color: "#7C8A96" }}>Anggaran Material (dari Kebutuhan Bahan)</div>
+                <div className="font-mono font-bold text-lg" style={{ color: "#1B3A5C" }}>{rp(totalBelanja)}</div>
+              </div>
+              <div className="rounded-lg p-3" style={{ background: "#FFF8EC" }}>
+                <div className="text-[10px] uppercase tracking-widest" style={{ color: "#8A6A1F" }}>Realisasi Belanja ({belanja.length} nota)</div>
+                <div className="font-mono font-bold text-lg" style={{ color: "#C99A44" }}>{rp(totalRealisasi)}</div>
+              </div>
+              <div className="rounded-lg p-3" style={{ background: totalBelanja - totalRealisasi >= 0 ? "#EAF3EC" : "#FDECEA" }}>
+                <div className="text-[10px] uppercase tracking-widest" style={{ color: totalBelanja - totalRealisasi >= 0 ? "#2E7D4F" : "#c0392b" }}>
+                  {totalBelanja - totalRealisasi >= 0 ? "Sisa Anggaran" : "Lebih dari Anggaran"}
+                </div>
+                <div className="font-mono font-bold text-lg" style={{ color: totalBelanja - totalRealisasi >= 0 ? "#2E7D4F" : "#c0392b" }}>
+                  {rp(Math.abs(totalBelanja - totalRealisasi))}
+                </div>
+                <div className="h-1.5 rounded-full mt-1.5" style={{ background: "#E3DED0" }}>
+                  <div className="h-1.5 rounded-full" style={{ width: `${totalBelanja > 0 ? Math.min(100, (totalRealisasi / totalBelanja) * 100) : 0}%`, background: totalRealisasi > totalBelanja ? "#c0392b" : "#2E7D4F" }} />
+                </div>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]" style={{ minWidth: 780 }}>
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider" style={{ color: "#7C8A96", background: "#F7F4ED" }}>
+                    <th className="text-left px-3 py-2 w-32">Tanggal</th>
+                    <th className="text-left px-3 py-2 min-w-[180px]">Material</th>
+                    <th className="text-left px-2 py-2 w-16">Sat.</th>
+                    <th className="text-right px-2 py-2 w-20">Qty</th>
+                    <th className="text-right px-3 py-2 w-28">Harga Satuan</th>
+                    <th className="text-right px-3 py-2 w-32">Jumlah</th>
+                    <th className="text-left px-3 py-2 min-w-[120px]">Toko/Ket.</th>
+                    <th className="w-8 no-print"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {belanjaUrut.map((b, i) => {
+                    const nextTgl = belanjaUrut[i + 1]?.tgl;
+                    const subHari = belanjaUrut.filter((x) => x.tgl === b.tgl).reduce((s, x) => s + (x.qty || 0) * (x.harga || 0), 0);
+                    return (
+                      <React.Fragment key={b.id}>
+                        <tr className="border-t" style={{ borderColor: "#F7F4ED" }}>
+                          <td className="px-3 py-1.5">
+                            <input type="date" value={b.tgl} onChange={(e) => setBelanjaRow(b.id, "tgl", e.target.value)} className="bg-transparent text-[12px]" /><span className="print-only">{b.tgl}</span>
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <input className={inp} list="daftar-material" placeholder="Nama material…" value={b.nama}
+                              onChange={(e) => isiNamaBelanja(b.id, e.target.value)} /><span className="print-only">{b.nama}</span>
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <select className="bg-transparent text-[12px]" value={b.sat} onChange={(e) => setBelanjaRow(b.id, "sat", e.target.value)}>
+                              {SATUAN.concat(["dus", "lbr", "set", "sak", "ltr"]).filter((v, x, a) => a.indexOf(v) === x).map((s) => <option key={s}>{s}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-2 py-1.5"><input type="number" min="0" step="0.5" className={inpNum} value={nv(b.qty)} onChange={(e) => setBelanjaRow(b.id, "qty", +e.target.value)} /><span className="print-only font-mono">{num(b.qty)}</span></td>
+                          <td className="px-3 py-1.5"><input type="number" min="0" step="500" className={inpNum} value={nv(b.harga)} onChange={(e) => setBelanjaRow(b.id, "harga", +e.target.value)} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(b.harga || 0)}</span></td>
+                          <td className="px-3 py-1.5 text-right font-mono tabular-nums font-semibold">{new Intl.NumberFormat("id-ID").format((b.qty || 0) * (b.harga || 0))}</td>
+                          <td className="px-3 py-1.5"><input className={inp} placeholder="mis. TB Sumber Jaya" value={b.ket} onChange={(e) => setBelanjaRow(b.id, "ket", e.target.value)} /><span className="print-only">{b.ket}</span></td>
+                          <td className="text-center no-print">
+                            <button onClick={() => hapusBelanja(b.id)} className="text-xs px-1.5 rounded hover:bg-red-50" style={{ color: "#c0392b" }}>✕</button>
+                          </td>
+                        </tr>
+                        {b.tgl !== nextTgl && (
+                          <tr className="text-[11px]" style={{ background: "#FBFAF5" }}>
+                            <td colSpan={5} className="px-3 py-1 text-right font-semibold" style={{ color: "#7C8A96" }}>Subtotal {b.tgl || "tanpa tanggal"}</td>
+                            <td className="px-3 py-1 text-right font-mono font-bold" style={{ color: "#1B3A5C" }}>{new Intl.NumberFormat("id-ID").format(subHari)}</td>
+                            <td colSpan={2}></td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                  <tr className="no-print">
+                    <td colSpan={8} className="px-3 py-2">
+                      <button onClick={tambahBelanja} className="text-[12px] font-semibold px-2 py-1 rounded hover:bg-[#F7F4ED]" style={{ color: "#C99A44" }}>
+                        + Catat pembelian baru
+                      </button>
+                    </td>
+                  </tr>
+                  <tr className="border-t font-bold" style={{ borderColor: "#D8E2EA", background: "#F7F4ED" }}>
+                    <td colSpan={5} className="px-3 py-2">Total Realisasi Belanja</td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums" style={{ color: "#1B3A5C" }}>{rp(totalRealisasi)}</td>
+                    <td colSpan={2}></td>
+                  </tr>
+                </tbody>
+              </table>
+              <datalist id="daftar-material">
+                {bahanFinal.map((r) => <option key={r.key} value={r.nama} />)}
+              </datalist>
+              <p className="text-[11px] px-4 py-3 leading-snug" style={{ color: "#9FACB8" }}>
+                Catat setiap nota pembelian di sini — nama material bisa dipilih dari daftar Kebutuhan Bahan (muncul saat mengetik).
+                Ringkasan di atas membandingkan realisasi dengan anggaran material, dan subtotal per tanggal terhitung otomatis.
+                Jangan lupa klik Simpan agar catatan belanja ikut tersimpan di file proyek.
+              </p>
+            </div>
+          </section>
+        ) : tab === "bahan" ? (
+          /* ===== TAB KEBUTUHAN BAHAN ===== */
+          <section className="bg-white rounded-xl print-shadow shadow-sm overflow-hidden">
+            <div className="px-4 py-3 flex flex-wrap justify-between items-center gap-3" style={{ background: "#1B3A5C" }}>
+              <h2 className="text-sm font-bold text-white">Daftar Kebutuhan Bahan / Material</h2>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-[12px] text-white no-print">
+                  Cadangan waste
+                  <input type="number" value={nv(waste)} min="0" max="25"
+                    onChange={(e) => setWaste(+e.target.value)}
+                    className="w-14 text-right font-mono rounded px-1 py-0.5 text-[#20262E]" />
+                  %
+                </label>
+                {adaPenyesuaian && (
+                  <button onClick={pulihkanSemua} className="px-3 py-1 rounded-full text-xs font-semibold no-print" style={{ background: "#C99A44", color: "#1B3A5C" }}>↺ Pulihkan otomatis</button>
+                )}
+                <button onClick={exportBahanCSV} className="px-3 py-1 rounded-full text-xs font-semibold border border-white/30 text-white hover:bg-white/10 no-print">CSV Bahan</button>
+              </div>
+            </div>
+            {bahanFinal.length === 0 && bahan.length === 0 ? (
+              <div className="p-10 text-center text-sm" style={{ color: "#7C8A96" }}>
+                Belum ada kebutuhan bahan — isi volume pekerjaan di Lembar RAB terlebih dahulu.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-[13px]" style={{ minWidth: 780 }}>
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-wider" style={{ color: "#7C8A96", background: "#F7F4ED" }}>
+                      <th className="text-left px-4 py-2">Material</th>
+                      <th className="text-left px-2 py-2 w-16">Satuan</th>
+                      <th className="text-right px-3 py-2 w-32">Kebutuhan Bersih</th>
+                      <th className="text-right px-3 py-2 w-32" style={{ color: "#C99A44" }}>+ Waste {waste}%</th>
+                      <th className="text-right px-3 py-2 w-28">Jumlah Beli</th>
+                      <th className="text-right px-3 py-2 w-32">Harga Satuan</th>
+                      <th className="text-right px-4 py-2 w-36">Jumlah</th>
+                      <th className="w-8 no-print"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bahanFinal.map((r) => (
+                      <tr key={r.key} className="border-t" style={{ borderColor: "#F7F4ED" }}>
+                        <td className="px-4 py-1.5">
+                          {r.custom ? (<>
+                            <input className={inp} value={r.nama}
+                              onChange={(e) => setBahanTambahan((arr) => arr.map((t) => (t.id === r.id ? { ...t, nama: e.target.value } : t)))} /><span className="print-only">{r.nama}</span>
+                          </>) : r.nama}
+                          {r.custom && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded" style={{ background: "#EAF3EC", color: "#2E7D4F" }}>tambahan</span>}
+                          {r.manual && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded" style={{ background: "#FFF3DC", color: "#8A6A1F" }}>manual</span>}
+                          {(terbeliMap[r.nama] || 0) > 0 && (
+                            <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                              style={(terbeliMap[r.nama] || 0) >= (r.beli || 0)
+                                ? { background: "#EAF3EC", color: "#2E7D4F" }
+                                : { background: "#FDF3E3", color: "#8A6A1F" }}>
+                              terbeli {num(terbeliMap[r.nama])}/{num(r.beli)} {r.sat}
+                            </span>
+                          )}
+                          {r.nama === "Semen PC" && r.beli > 0 && (
+                            <span className="ml-2 text-[11px]" style={{ color: "#7C8A96" }}>(≈ {Math.ceil(r.beli / 40)} sak @40kg)</span>
+                          )}
+                          {r.nama === "Besi beton" && r.beli > 0 && (
+                            <span className="ml-2 text-[11px]" style={{ color: "#7C8A96" }}>
+                              (≈ {Math.ceil(r.beli / 7.4)} btg Ø10 · atau {Math.ceil(r.beli / 4.74)} btg Ø8 · @12m)
+                            </span>
+                          )}
+                          {r.nama === "Besi beton \u00d810 SNI (12m)" && r.beli > 0 && (
+                            <span className="ml-2 text-[11px]" style={{ color: "#7C8A96" }}>(≈ {num(r.beli * 7.4)} kg)</span>
+                          )}
+                        </td>
+                        <td className="px-2 py-1.5 text-[12px]" style={{ color: "#7C8A96" }}>
+                          {r.custom ? (
+                            <select className="bg-transparent text-[12px]" value={r.sat}
+                              onChange={(e) => setBahanTambahan((arr) => arr.map((t) => (t.id === r.id ? { ...t, sat: e.target.value } : t)))}>
+                              {SATUAN.concat(["dus", "lbr", "set", "sak", "ltr", "m'"]).filter((v, i, a) => a.indexOf(v) === i).map((s) => <option key={s}>{s}</option>)}
+                            </select>
+                          ) : r.sat}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums">{r.qty == null ? "—" : num(r.qty)}</td>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums" style={{ background: "#FFF8EC" }}>{r.w == null ? "—" : num(r.w)}</td>
+                        <td className="px-3 py-1.5">
+                          <span className="flex items-center justify-end gap-1">
+                            <input type="number" min="0" step="1" value={nv(r.beli)}
+                              onChange={(e) => setBeli(r, +e.target.value)}
+                              className={inpNum + " font-semibold"} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(r.beli || 0)}</span>
+                            {r.manual && (
+                              <button onClick={() => resetBeli(r)} title={`Kembalikan ke hitungan otomatis (${r.beliAuto})`}
+                                className="no-print text-[13px] leading-none px-1 rounded hover:bg-amber-50" style={{ color: "#C99A44" }}>↺</button>
+                            )}
+                          </span>
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input type="number" min="0" step="500" value={nv(hargaBahan[r.nama])}
+                            onChange={(e) => setHargaBahan({ ...hargaBahan, [r.nama]: +e.target.value })}
+                            className={inpNum} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(hargaBahan[r.nama] || 0)}</span>
+                        </td>
+                        <td className="px-4 py-1.5 text-right font-mono tabular-nums font-semibold">{new Intl.NumberFormat("id-ID").format((r.beli || 0) * (hargaBahan[r.nama] || 0))}</td>
+                        <td className="text-center no-print whitespace-nowrap">
+                          <button onClick={() => catatBeliDariBahan(r)} title="Catat pembelian material ini ke Belanja Harian (qty otomatis = sisa yang belum terbeli)"
+                            className="text-[10px] font-bold px-1.5 py-0.5 rounded mr-1 hover:opacity-80" style={{ background: "#1B3A5C", color: "#fff" }}>beli</button>
+                          <button onClick={() => hapusBahan(r)} title="Hapus material ini" className="text-xs px-1.5 rounded hover:bg-red-50" style={{ color: "#c0392b" }}>✕</button>
+                        </td>
+                      </tr>
+                    ))}
+                    {/* Baris tambah material lapangan */}
+                    <tr className="border-t no-print" style={{ borderColor: "#D8E2EA", background: "#FBFAF5" }}>
+                      <td className="px-4 py-2">
+                        <input className={inp + " border rounded"} style={{ borderColor: "#D8E2EA" }} placeholder="+ Material tambahan sesuai lapangan…"
+                          value={formBahan.nama} onChange={(e) => setFormBahan({ ...formBahan, nama: e.target.value })}
+                          onKeyDown={(e) => e.key === "Enter" && tambahBahanManual()} />
+                      </td>
+                      <td className="px-2 py-2">
+                        <select className="bg-transparent text-[12px]" value={formBahan.sat}
+                          onChange={(e) => setFormBahan({ ...formBahan, sat: e.target.value })}>
+                          {SATUAN.concat(["dus", "lbr", "set", "sak", "ltr"]).filter((v, i, a) => a.indexOf(v) === i).map((s) => <option key={s}>{s}</option>)}
+                        </select>
+                      </td>
+                      <td className="px-3 py-2 text-right text-[11px]" style={{ color: "#9FACB8" }} colSpan={2}>jumlah →</td>
+                      <td className="px-3 py-2">
+                        <input type="number" min="0" className={inpNum + " border rounded"} style={{ borderColor: "#D8E2EA" }}
+                          value={nv(formBahan.qty)} onChange={(e) => setFormBahan({ ...formBahan, qty: +e.target.value })} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input type="number" min="0" step="500" placeholder="harga" className={inpNum + " border rounded"} style={{ borderColor: "#D8E2EA" }}
+                          value={formBahan.harga || ""} onChange={(e) => setFormBahan({ ...formBahan, harga: +e.target.value })} />
+                      </td>
+                      <td className="px-4 py-2 text-right" colSpan={2}>
+                        <button onClick={tambahBahanManual} disabled={!formBahan.nama.trim()}
+                          className="px-3 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40" style={{ background: "#1B3A5C" }}>Tambah</button>
+                      </td>
+                    </tr>
+                    <tr className="border-t font-bold" style={{ borderColor: "#D8E2EA", background: "#F7F4ED" }}>
+                      <td className="px-4 py-2" colSpan={6}>Total Estimasi Belanja Material (setelah waste, pembulatan &amp; penyesuaian lapangan)</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums" style={{ color: "#1B3A5C" }}>{rp(totalBelanja)}</td>
+                      <td className="no-print"></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p className="text-[11px] px-4 py-3 leading-snug" style={{ color: "#9FACB8" }}>
+                  Kebutuhan dihitung otomatis dari volume pekerjaan di Lembar RAB memakai koefisien analisa
+                  (acuan SNI/AHSP, disederhanakan). Item lumpsum seperti mobilisasi &amp; galian tidak menghasilkan
+                  material. Kolom “Jumlah Beli” otomatis dari kebutuhan + waste, tetapi dapat ditimpa manual sesuai kondisi lapangan (tanda “manual”, tombol ↺ mengembalikan ke otomatis); material juga bisa dihapus atau ditambah lewat baris paling bawah. Kolom Jumlah = Jumlah Beli × harga satuan material (kisaran pasar Palangka Raya, Juli 2026 — dapat diedit). Total belanja di sini bisa sedikit berbeda dengan komponen bahan pada RAB; wajar, karena RAB memakai harga bahan per satuan pekerjaan sedangkan daftar ini memakai harga beli per material setelah pembulatan.
+                </p>
+              </div>
+            )}
+          </section>
+        ) : (
+          /* ===== TAB DAFTAR UPAH BORONGAN ===== */
+          <section className="bg-white rounded-xl print-shadow shadow-sm overflow-hidden">
+            <div className="px-4 py-3 flex flex-wrap justify-between items-center gap-2" style={{ background: "#1B3A5C" }}>
+              <h2 className="text-sm font-bold text-white">Daftar Harga Satuan — Bahan &amp; Upah Borongan per Unit Pekerjaan</h2>
+              <span className="text-[11px]" style={{ color: "#C8D6E2" }}>Kisaran pasar Kota Palangka Raya (Juli 2026) — dapat diedit; item baru di RAB memakai harga terbaru dari daftar ini</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]" style={{ minWidth: 780 }}>
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider" style={{ color: "#7C8A96", background: "#F7F4ED" }}>
+                    <th className="text-left px-4 py-2">Uraian Pekerjaan</th>
+                    <th className="text-left px-2 py-2 w-16">Satuan</th>
+                    <th className="text-right px-3 py-2 w-36">Harga Bahan /sat</th>
+                    <th className="text-right px-3 py-2 w-36" style={{ color: "#C99A44" }}>Upah Borongan /sat</th>
+                    <th className="text-right px-4 py-2 w-36">Harga Satuan Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {KATEGORI.map((k) => (
+                    <FragmentKat key={k} k={k} rows={db.filter((d) => d.kat === k)} setDbRow={setDbRow} inpNum={inpNum} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* Bilah total melayang */}
+        <div className="fixed bottom-0 inset-x-0 z-40 no-print" style={{ background: "#142C46", borderTop: "2px solid #C99A44" }}>
+          <div className="max-w-[1200px] mx-auto px-5 py-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-0.5 text-[11px]" style={{ color: "#C8D6E2" }}>
+              <span>Bahan <b className="font-mono text-white">{rp(tot.bahan)}</b></span>
+              <span>Upah <b className="font-mono" style={{ color: "#C99A44" }}>{rp(tot.upah)}</b></span>
+              {pakaiPpn && <span>PPN <b className="font-mono text-white">{rp(tot.pjk)}</b></span>}
+              {proyek.luas > 0 && <span>≈ <b className="font-mono text-white">{rp(tot.grand / proyek.luas)}</b>/m²</span>}
+              {tab === "bahan" && <span>Belanja material <b className="font-mono text-white">{rp(totalBelanja)}</b></span>}
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[10px] uppercase tracking-widest" style={{ color: "#C99A44" }}>Total RAB</span>
+              <span className="font-mono font-bold text-lg text-white tabular-nums">{rp(tot.grand)}</span>
+            </div>
+          </div>
+        </div>
+
+        <footer className="text-center text-[11px] pt-6 pb-16" style={{ color: "#9FACB8" }}>
+          PT Propertilink Mitra Bersama — Palangka Raya, Kalimantan Tengah · 0812-3459-700 · propertylink.id · @propertylink
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+function Row({ l, v, strong, gold, line }) {
+  return (
+    <div className={`flex justify-between items-baseline gap-2 ${line ? "border-t pt-2" : ""}`}
+      style={line ? { borderColor: "#EDE9DB" } : {}}>
+      <span className={`text-xs ${strong ? "font-bold" : ""}`} style={{ color: strong ? "#20262E" : "#3A4452" }}>{l}</span>
+      <span className={`font-mono tabular-nums ${strong ? "font-bold" : ""}`} style={{ color: gold ? "#C99A44" : "#20262E" }}>{v}</span>
+    </div>
+  );
+}
+
+function FragmentKat({ k, rows, setDbRow, inpNum }) {
+  return (
+    <>
+      <tr>
+        <td colSpan={5} className="px-4 py-1.5 text-[11px] font-bold tracking-wide" style={{ background: "#EDE9DB", color: "#1B3A5C" }}>{k}</td>
+      </tr>
+      {rows.map((d) => (
+        <tr key={d.id} className="border-t" style={{ borderColor: "#F7F4ED" }}>
+          <td className="px-4 py-1.5">{d.uraian}</td>
+          <td className="px-2 py-1.5 text-[12px]" style={{ color: "#7C8A96" }}>{d.sat}</td>
+          <td className="px-3 py-1.5">
+            <input type="number" className={inpNum} value={nv(d.bahan)} min="0" step="1000"
+              onChange={(e) => setDbRow(d.id, "bahan", +e.target.value)} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(d.bahan || 0)}</span>
+          </td>
+          <td className="px-3 py-1.5" style={{ background: "#FFF8EC" }}>
+            <input type="number" className={inpNum} value={nv(d.upah)} min="0" step="1000"
+              onChange={(e) => setDbRow(d.id, "upah", +e.target.value)} /><span className="print-only font-mono">{new Intl.NumberFormat("id-ID").format(d.upah || 0)}</span>
+          </td>
+          <td className="px-4 py-1.5 text-right font-mono tabular-nums font-semibold">
+            {new Intl.NumberFormat("id-ID").format(d.bahan + d.upah)}
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+
+ReactDOM.createRoot(document.getElementById("root")).render(<RABApp />);
+
+</script>
+</body>
+</html>
